@@ -1,0 +1,39 @@
+# HIGHLANDER lightweight single-service deployment (MongoDB Atlas external)
+# Does not start the upstream docker-compose auxiliary services.
+# Select Dockerfile in the hosting provider; expose port 3080.
+services:
+  - type: web
+    name: highlander-ai
+    runtime: docker
+    repo: https://github.com/alejandrodacevedo1975-eng/LibreChat
+    branch: highlander-light-deploy
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: '3080'
+      - key: APP_TITLE
+        value: HIGHLANDER
+      - key: CONFIG_PATH
+        value: ./librechat.yaml
+      - key: ALLOW_EMAIL_LOGIN
+        value: 'true'
+      - key: ALLOW_REGISTRATION
+        value: 'false'
+      - key: ALLOW_SOCIAL_LOGIN
+        value: 'false'
+      - key: MONGO_URI
+        sync: false
+      - key: OPENROUTER_KEY
+        sync: false
+      - key: CREDS_KEY
+        generateValue: true
+      - key: CREDS_IV
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
