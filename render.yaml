@@ -9,7 +9,6 @@ services:
     branch: highlander-light-deploy
     dockerfilePath: ./Dockerfile
     plan: starter
-    healthCheckPath: /health
     envVars:
       - key: HOST
         value: 0.0.0.0
@@ -30,10 +29,10 @@ services:
       - key: OPENROUTER_KEY
         sync: false
       - key: CREDS_KEY
-        generateValue: true
+        sync: false
       - key: CREDS_IV
-        generateValue: true
+        sync: false
       - key: JWT_SECRET
-        generateValue: true
+        sync: false
       - key: JWT_REFRESH_SECRET
-        generateValue: true
+        sync: false
