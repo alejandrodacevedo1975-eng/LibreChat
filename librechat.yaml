@@ -1,0 +1,17 @@
+# HIGHLANDER AI — OpenRouter
+version: 1.3.19
+cache: true
+
+endpoints:
+  custom:
+    - name: 'HIGHLANDER'
+      apiKey: '${OPENROUTER_KEY}'
+      baseURL: 'https://openrouter.ai/api/v1'
+      models:
+        default:
+          - 'openrouter/free'
+        fetch: false
+      titleConvo: true
+      titleModel: 'openrouter/free'
+      modelDisplayLabel: 'HIGHLANDER'
+      dropParams: ['stop']
