@@ -60,12 +60,20 @@ function AuthLayout({
     <div className="relative flex min-h-screen flex-col bg-white dark:bg-gray-900">
       <Banner />
       <BlinkAnimation active={isFetching}>
-        <div className="mt-6 h-10 w-full bg-cover">
-          <img
-            src="assets/logo.svg"
-            className="h-full w-full object-contain"
-            alt={localize('com_ui_logo', { 0: startupConfig?.appTitle ?? 'LibreChat' })}
-          />
+        <div
+          className="mt-6 flex h-10 w-full items-center justify-center gap-2 text-black dark:text-white"
+          role="img"
+          aria-label="HIGHLANDER AI"
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-9 items-center justify-center rounded-lg border-2 border-current text-2xl font-bold"
+          >
+            H
+          </span>
+          <span aria-hidden="true" className="text-lg font-bold tracking-wider">
+            HIGHLANDER AI
+          </span>
         </div>
       </BlinkAnimation>
       <DisplayError />
