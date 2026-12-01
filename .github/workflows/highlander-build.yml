@@ -9,6 +9,7 @@ on:
       - 'client/src/style.css'
       - 'packages/client/src/theme/themes/dark.ts'
       - 'client/src/components/Chat/**'
+      - 'client/src/components/Auth/**'
 permissions:
   contents: read
 jobs:
