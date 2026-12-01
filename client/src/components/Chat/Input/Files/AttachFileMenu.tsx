@@ -2,6 +2,8 @@ import React, { useRef, useState, useMemo, useCallback } from 'react';
 import { useRecoilState } from 'recoil';
 import * as Ariakit from '@ariakit/react';
 import {
+  Camera,
+  Images,
   FileSearch,
   ImageUpIcon,
   FileType2Icon,
@@ -41,6 +43,9 @@ import { MenuItemProps } from '~/common';
 import { cn } from '~/utils';
 
 type FileUploadType =
+  | 'camera'
+  | 'photo'
+  | 'highlander_pdf'
   | 'image'
   | 'document'
   | 'image_document'
@@ -117,6 +122,22 @@ const AttachFileMenu = ({
         return;
       }
       inputRef.current.value = '';
+      inputRef.current.removeAttribute('capture');
+      inputRef.current.multiple = fileType !== 'camera';
+      // Explicit image-only inputs let mobile browsers offer the photo picker or camera.
+      if (fileType === 'camera' || fileType === 'photo') {
+        inputRef.current.accept = 'image/*';
+        if (fileType === 'camera') {
+          inputRef.current.setAttribute('capture', 'environment');
+        }
+        inputRef.current.click();
+        return;
+      }
+      if (fileType === 'highlander_pdf') {
+        inputRef.current.accept = 'application/pdf,.pdf';
+        inputRef.current.click();
+        return;
+      }
       if (
         fileType !== undefined &&
         isPermissiveMimeConfig(endpointFileConfig?.supportedMimeTypes)
@@ -146,7 +167,7 @@ const AttachFileMenu = ({
       toolResourceRef.current = value;
     };
 
-    const createMenuItems = (onAction: (fileType?: FileUploadType) => void) => {
+    const createMenuItems = (onAction: (fileType?: FileUploadType) => void, local = false) => {
       const items: MenuItemProps[] = [];
 
       let currentProvider = provider || endpoint;
@@ -154,6 +175,26 @@ const AttachFileMenu = ({
       // This will be removed in a future PR to formally normalize Providers comparisons to be case insensitive
       if (currentProvider?.toLowerCase() === Providers.OPENROUTER) {
         currentProvider = Providers.OPENROUTER;
+      }
+
+      if (local && (currentProvider?.toLowerCase() === 'highlander' || endpoint?.toLowerCase() === 'highlander')) {
+        items.push(
+          {
+            label: 'Cámara',
+            icon: <Camera className="icon-md" />,
+            onClick: () => { setToolResource(undefined); onAction('camera'); },
+          },
+          {
+            label: 'Fotos y galería',
+            icon: <Images className="icon-md" />,
+            onClick: () => { setToolResource(undefined); onAction('photo'); },
+          },
+          {
+            label: 'Archivos y documentos (PDF)',
+            icon: <FileType2Icon className="icon-md" />,
+            onClick: () => { setToolResource(undefined); onAction('highlander_pdf'); },
+          },
+        );
       }
 
       const isAzureWithResponsesApi =
@@ -170,7 +211,7 @@ const AttachFileMenu = ({
           label: localize('com_ui_upload_provider'),
           onClick: () => {
             setToolResource(undefined);
-            let fileType: Exclude<FileUploadType, 'image' | 'document'> = 'image_document';
+            let fileType: Exclude<FileUploadType, 'image' | 'document' | 'camera' | 'photo' | 'highlander_pdf'> = 'image_document';
             if (currentProvider === Providers.GOOGLE || currentProvider === Providers.OPENROUTER) {
               fileType = 'image_document_video_audio';
             } else if (
@@ -238,7 +279,7 @@ const AttachFileMenu = ({
       return items;
     };
 
-    const localItems = createMenuItems(handleUploadClick);
+    const localItems = createMenuItems(handleUploadClick, true);
 
     if (sharePointEnabled) {
       const sharePointItems = createMenuItems(() => {

@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/highlander-build.yml'
+      - 'client/src/components/Chat/Input/Files/**'
+      - 'librechat.yaml'
 permissions:
   contents: read
 jobs:
@@ -16,7 +18,10 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run frontend
-      - run: tar -czf highlander-build.tar.gz packages/data-provider/dist packages/data-schemas/dist packages/api/dist packages/client/dist client/dist
+      - name: Test HIGHLANDER attachment menu
+        run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
+      - run: git rev-parse HEAD > highlander-build-commit.txt
+      - run: tar -czf highlander-build.tar.gz packages/data-provider/dist packages/data-schemas/dist packages/api/dist packages/client/dist client/dist highlander-build-commit.txt
       - uses: actions/upload-artifact@v4
         with:
           name: highlander-build
