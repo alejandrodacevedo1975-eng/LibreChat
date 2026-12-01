@@ -6,6 +6,7 @@ import SocialLoginRender from './SocialLoginRender';
 import { BlinkAnimation } from './BlinkAnimation';
 import { Banner } from '../Banners';
 import Footer from './Footer';
+import InstallHighlander from './InstallHighlander';
 
 function AuthLayout({
   children,
@@ -96,6 +97,7 @@ function AuthLayout({
             (pathname.includes('login') || pathname.includes('register')) && (
               <SocialLoginRender startupConfig={startupConfig} />
             )}
+          {(pathname.includes('login') || pathname.includes('register')) && <InstallHighlander />}
         </div>
       </main>
       <Footer startupConfig={startupConfig} />

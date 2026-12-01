@@ -10,6 +10,9 @@ on:
       - 'packages/client/src/theme/themes/dark.ts'
       - 'client/src/components/Chat/**'
       - 'client/src/components/Auth/**'
+      - 'client/vite.config.ts'
+      - 'client/index.html'
+      - 'client/public/assets/highlander-*.png'
 permissions:
   contents: read
 jobs:
@@ -24,6 +27,9 @@ jobs:
       - run: npm run frontend
       - name: Test HIGHLANDER attachment menu
         run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
+      - name: Verify HIGHLANDER PWA manifest and icons
+        run: |
+          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('client/dist/manifest.webmanifest'));if(m.name!=='HIGHLANDER AI'||m.short_name!=='HIGHLANDER'||m.display!=='standalone')throw Error('Invalid PWA branding');for(const i of m.icons){const b=fs.readFileSync('client/dist/'+i.src);const [x,y]=i.sizes.split('x').map(Number);if(b.readUInt32BE(16)!==x||b.readUInt32BE(20)!==y)throw Error('Invalid icon '+i.src)}if(!fs.existsSync('client/dist/sw.js'))throw Error('Missing service worker');console.log('PWA manifest, icons and service worker OK')"
       - run: git rev-parse HEAD > highlander-build-commit.txt
       - run: tar -czf highlander-build.tar.gz packages/data-provider/dist packages/data-schemas/dist packages/api/dist packages/client/dist client/dist highlander-build-commit.txt
       - uses: actions/upload-artifact@v4
