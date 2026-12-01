@@ -2936,3 +2936,16 @@ html {
 .sharepoint-picker-bg {
   background-color: #f5f5f5;
 }
+
+/* HIGHLANDER: compact, right-aligned user text without profile headers. */
+.message-render .user-turn .message-content {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 1.25rem;
+  background-color: var(--surface-tertiary);
+}
+.message-render .agent-turn .message-content {
+  max-width: 100%;
+}

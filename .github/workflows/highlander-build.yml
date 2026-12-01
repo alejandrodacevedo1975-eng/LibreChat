@@ -8,6 +8,7 @@ on:
       - 'librechat.yaml'
       - 'client/src/style.css'
       - 'packages/client/src/theme/themes/dark.ts'
+      - 'client/src/components/Chat/**'
 permissions:
   contents: read
 jobs:

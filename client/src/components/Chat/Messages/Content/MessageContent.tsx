@@ -7,7 +7,6 @@ import Error from '~/components/Messages/Content/Error';
 import { useMessageContext } from '~/Providers';
 import MarkdownLite from './MarkdownLite';
 import EditMessage from './EditMessage';
-import Thinking from './Parts/Thinking';
 import { useLocalize } from '~/hooks';
 import Container from './Container';
 import Markdown from './Markdown';
@@ -171,8 +170,8 @@ const MessageContent = ({
 
   return (
     <>
-      {thinkingContent.length > 0 && (
-        <Thinking key={`thinking-${messageId}`}>{thinkingContent}</Thinking>
+      {isSubmitting && thinkingContent.length > 0 && !regularContent && (
+        <div role="status" className="mb-2 text-sm text-text-secondary">Preparando respuesta…</div>
       )}
       <DisplayMessage
         key={`display-${messageId}`}

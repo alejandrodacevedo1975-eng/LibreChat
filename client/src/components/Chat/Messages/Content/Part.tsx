@@ -13,7 +13,6 @@ import {
   ExecuteCode,
   AgentUpdate,
   EmptyText,
-  Reasoning,
   Summary,
   Text,
   SkillCall,
@@ -109,11 +108,9 @@ const Part = memo(function Part({
       </Container>
     );
   } else if (part.type === ContentTypes.THINK) {
-    const reasoning = typeof part.think === 'string' ? part.think : part.think?.value;
-    if (typeof reasoning !== 'string') {
-      return null;
-    }
-    return <Reasoning reasoning={reasoning} isLast={isLast ?? false} />;
+    return isSubmitting && isLast ? (
+      <div role="status" className="mb-2 text-sm text-text-secondary">Preparando respuesta…</div>
+    ) : null;
   } else if (part.type === ContentTypes.SUMMARY) {
     return (
       <Summary

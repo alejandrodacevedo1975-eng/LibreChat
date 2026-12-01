@@ -2,6 +2,34 @@
 version: 1.3.19
 cache: true
 
+interface:
+  customWelcome: '¿En qué puedo ayudarte hoy?'
+  modelSelect: false
+  presets: false
+
+# Product-facing mode names are not claims about the underlying model.
+modelSpecs:
+  prioritize: true
+  enforce: false
+  list:
+    - name: 'highlander-general'
+      label: 'HIGHLANDER'
+      description: 'Asistente general. Usa modelos de terceros seleccionados según disponibilidad; el motor puede variar.'
+      default: true
+      showIconInMenu: false
+      showIconInHeader: false
+      preset:
+        endpoint: 'HIGHLANDER'
+        model: 'openrouter/free'
+        promptPrefix: >-
+          Eres el asistente de la plataforma HIGHLANDER, que utiliza modelos de terceros.
+          Responde en español por defecto, salvo que el usuario solicite otro idioma.
+          Cuando te pregunten quién eres, preséntate como HIGHLANDER, un asistente de IA.
+          No afirmes que HIGHLANDER desarrolló o entrenó el modelo base ni que usas un modelo
+          propietario si no es cierto. Si te preguntan por el modelo o proveedor, explica con
+          honestidad que el motor puede variar y no inventes su identidad. No atribuyas a la
+          plataforma capacidades que no estén disponibles en esta conversación.
+
 endpoints:
   custom:
     - name: 'HIGHLANDER'
