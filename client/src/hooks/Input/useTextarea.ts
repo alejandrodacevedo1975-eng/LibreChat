@@ -95,6 +95,10 @@ export default function useTextarea({
         return localize('com_endpoint_message_not_appendable');
       }
 
+      if (['highlander', 'groq'].includes(currentEndpoint.toLowerCase())) {
+        return 'Mensaje HIGHLANDER';
+      }
+
       const sender =
         isAssistant || isAgent
           ? getEntityName({ name: entityName, isAgent, localize })
