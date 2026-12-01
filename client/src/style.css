@@ -131,57 +131,57 @@ html {
 }
 .dark {
   --brand-purple: #ab68ff;
-  --presentation: var(--gray-800);
-  --text-primary: var(--gray-100);
-  --text-secondary: var(--gray-300);
-  --text-secondary-alt: var(--gray-400);
-  --text-tertiary: var(--gray-500);
+  --presentation: #080808;
+  --text-primary: #ffffff;
+  --text-secondary: #dedede;
+  --text-secondary-alt: #b0b0b0;
+  --text-tertiary: #969696;
   --text-warning: var(--amber-500);
   --text-destructive: var(--red-600);
-  --header-primary: var(--gray-700);
-  --header-hover: var(--gray-600);
-  --header-button-hover: var(--gray-700);
-  --surface-active: var(--gray-500);
-  --surface-active-alt: var(--gray-700);
-  --surface-hover: var(--gray-600);
-  --surface-hover-alt: var(--gray-600);
-  --surface-primary: var(--gray-900);
-  --surface-primary-alt: var(--gray-850);
-  --surface-primary-contrast: var(--gray-850);
-  --surface-secondary: var(--gray-800);
-  --surface-secondary-alt: var(--gray-800);
-  --surface-tertiary: var(--gray-700);
-  --surface-tertiary-alt: var(--gray-700);
-  --surface-dialog: var(--gray-850);
+  --header-primary: #080808;
+  --header-hover: #202020;
+  --header-button-hover: #202020;
+  --surface-active: #353535;
+  --surface-active-alt: #242424;
+  --surface-hover: #242424;
+  --surface-hover-alt: #303030;
+  --surface-primary: #101010;
+  --surface-primary-alt: #101010;
+  --surface-primary-contrast: #171717;
+  --surface-secondary: #080808;
+  --surface-secondary-alt: #101010;
+  --surface-tertiary: #1c1c1c;
+  --surface-tertiary-alt: #242424;
+  --surface-dialog: #171717;
   --surface-submit: var(--green-700);
   --surface-submit-hover: var(--green-800);
   --surface-destructive: var(--red-800);
   --surface-destructive-hover: var(--red-900);
-  --surface-chat: var(--gray-700);
-  --border-light: var(--gray-700);
-  --border-medium-alt: var(--gray-600);
-  --border-medium: var(--gray-600);
-  --border-heavy: var(--gray-500);
-  --border-xheavy: var(--gray-400);
+  --surface-chat: #171717;
+  --border-light: #353535;
+  --border-medium-alt: #454545;
+  --border-medium: #454545;
+  --border-heavy: #676767;
+  --border-xheavy: #a0a0a0;
   --border-destructive: var(--red-500);
   /* These are test styles */
 
-  --background: 0 0% 7%;
+  --background: 0 0% 3.14%;
   --foreground: 0 0% 98%;
-  --card: 0 0% 3.9%;
+  --card: 0 0% 9%;
   --card-foreground: 0 0% 98%;
   --primary: 0 0% 98%;
   --primary-foreground: 0 0% 9%;
-  --secondary: 0 0% 14.9%;
+  --secondary: 0 0% 9%;
   --secondary-foreground: 0 0% 98%;
-  --muted: 0 0% 14.9%;
+  --muted: 0 0% 11%;
   --muted-foreground: 0 0% 63.9%;
-  --accent: 0 0% 14.9%;
+  --accent: 0 0% 14%;
   --accent-foreground: 0 0% 98%;
   --destructive: 0 62.8% 40.6%;
   --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 14.9%;
-  --input: 0 0% 14.9%;
+  --border: 0 0% 21%;
+  --input: 0 0% 21%;
   --ring: 0 0% 83.1%;
   --chart-1: 220 70% 50%;
   --chart-2: 160 60% 45%;
@@ -203,16 +203,16 @@ html {
   --border-xheavy: rgba(0, 0, 0, 0.25);
 }
 .gizmo.dark {
-  --text-primary: var(--gray-100);
-  --text-secondary: var(--gray-300);
-  --text-tertiary: var(--gizmo-gray-500);
-  --surface-primary: var(--gray-900);
-  --surface-secondary: var(--gray-800);
-  --surface-tertiary: var(--gray-700);
-  --border-light: rgba(217, 217, 227, 0.1);
-  --border-medium: rgba(217, 217, 227, 0.15);
-  --border-heavy: rgba(217, 217, 227, 0.2);
-  --border-xheavy: rgba(217, 217, 227, 0.25);
+  --text-primary: #ffffff;
+  --text-secondary: #dedede;
+  --text-tertiary: #969696;
+  --surface-primary: #101010;
+  --surface-secondary: #080808;
+  --surface-tertiary: #1c1c1c;
+  --border-light: #353535;
+  --border-medium: #454545;
+  --border-heavy: #676767;
+  --border-xheavy: #a0a0a0;
 }
 
 .text-token-text-primary {

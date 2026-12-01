@@ -6,6 +6,8 @@ on:
       - '.github/workflows/highlander-build.yml'
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'
+      - 'client/src/style.css'
+      - 'packages/client/src/theme/themes/dark.ts'
 permissions:
   contents: read
 jobs:
