@@ -1,4 +1,4 @@
-# HIGHLANDER AI — OpenRouter
+# HIGHLANDER AI — Groq + OpenRouter
 version: 1.3.19
 cache: true
 
@@ -12,10 +12,44 @@ modelSpecs:
   prioritize: true
   enforce: false
   list:
-    - name: 'highlander-general'
-      label: 'HIGHLANDER'
-      description: 'Asistente general. Usa modelos de terceros seleccionados según disponibilidad; el motor puede variar.'
+    - name: 'highlander-fast'
+      label: 'HIGHLANDER Rápido'
+      description: 'Conversación y programación de texto. Motor de terceros optimizado para velocidad.'
       default: true
+      showIconInMenu: false
+      showIconInHeader: false
+      preset:
+        endpoint: 'groq'
+        model: 'openai/gpt-oss-20b'
+        promptPrefix: >-
+          Eres el asistente de la plataforma HIGHLANDER, que utiliza modelos de terceros.
+          Responde en español por defecto, salvo que el usuario solicite otro idioma.
+          Cuando te pregunten quién eres, preséntate como HIGHLANDER, un asistente de IA.
+          No afirmes que HIGHLANDER desarrolló o entrenó el modelo base ni que usas un modelo
+          propietario si no es cierto. Si te preguntan por el modelo o proveedor, explica con
+          honestidad que el motor puede variar y no inventes su identidad. No atribuyas a la
+          plataforma capacidades que no estén disponibles en esta conversación.
+    - name: 'highlander-pro'
+      label: 'HIGHLANDER Pro'
+      description: 'Razonamiento y programación más complejos con un modelo de terceros.'
+      default: false
+      showIconInMenu: false
+      showIconInHeader: false
+      preset:
+        endpoint: 'groq'
+        model: 'openai/gpt-oss-120b'
+        promptPrefix: >-
+          Eres el asistente de la plataforma HIGHLANDER, que utiliza modelos de terceros.
+          Responde en español por defecto, salvo que el usuario solicite otro idioma.
+          Cuando te pregunten quién eres, preséntate como HIGHLANDER, un asistente de IA.
+          No afirmes que HIGHLANDER desarrolló o entrenó el modelo base ni que usas un modelo
+          propietario si no es cierto. Si te preguntan por el modelo o proveedor, explica con
+          honestidad que el motor puede variar y no inventes su identidad. No atribuyas a la
+          plataforma capacidades que no estén disponibles en esta conversación.
+    - name: 'highlander-general'
+      label: 'HIGHLANDER Imágenes'
+      description: 'Asistente multimodal con motor de terceros variable. Selecciona este modo para analizar fotografías.'
+      default: false
       showIconInMenu: false
       showIconInHeader: false
       preset:
@@ -43,7 +77,7 @@ endpoints:
       titleModel: 'openrouter/free'
       modelDisplayLabel: 'HIGHLANDER'
       dropParams: ['stop']
-    # Optional: set GROQ_API_KEY in the server's private .env before using.
+    # Set GROQ_API_KEY in the server's private .env before using.
     - name: 'groq'
       apiKey: '${GROQ_API_KEY}'
       baseURL: 'https://api.groq.com/openai/v1/'
@@ -53,5 +87,7 @@ endpoints:
           - 'openai/gpt-oss-120b'
         fetch: false
       titleConvo: false
-      modelDisplayLabel: 'HIGHLANDER Rápido'
-      dropParams: ['stop']
+      modelDisplayLabel: 'HIGHLANDER'
+      addParams:
+        reasoning_effort: 'low'
+      dropParams: ['stop', 'frequency_penalty', 'presence_penalty', 'logit_bias', 'logprobs', 'top_logprobs']
