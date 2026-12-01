@@ -177,7 +177,13 @@ const AttachFileMenu = ({
         currentProvider = Providers.OPENROUTER;
       }
 
-      if (local && (currentProvider?.toLowerCase() === 'highlander' || endpoint?.toLowerCase() === 'highlander')) {
+      const highlanderEndpoints = ['highlander', 'groq'];
+      if (
+        local &&
+        [currentProvider, endpoint].some((name) =>
+          highlanderEndpoints.includes(name?.toLowerCase() ?? ''),
+        )
+      ) {
         items.push(
           {
             label: 'Cámara',
