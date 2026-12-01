@@ -1,0 +1,24 @@
+name: Build HIGHLANDER
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/highlander-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run frontend
+      - run: tar -czf highlander-build.tar.gz packages/data-provider/dist packages/data-schemas/dist packages/api/dist packages/client/dist client/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: highlander-build
+          path: highlander-build.tar.gz
+          retention-days: 7
