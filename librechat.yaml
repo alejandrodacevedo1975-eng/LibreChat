@@ -90,4 +90,5 @@ endpoints:
       modelDisplayLabel: 'HIGHLANDER'
       addParams:
         reasoning_effort: 'low'
-      dropParams: ['stop', 'frequency_penalty', 'presence_penalty', 'logit_bias', 'logprobs', 'top_logprobs']
+        useResponsesApi: false
+      dropParams: ['stop', 'frequency_penalty', 'presence_penalty', 'frequencyPenalty', 'presencePenalty', 'logit_bias', 'logitBias', 'logprobs', 'top_logprobs', 'topLogprobs', 'reasoning_format']
