@@ -245,30 +245,33 @@ describe('AttachFileMenu', () => {
   });
 
   describe('HIGHLANDER mobile attachment choices', () => {
-    it('uses distinct camera, gallery, and PDF input settings', () => {
-      setupMocks();
-      const click = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-      try {
-        renderMenu({ endpoint: 'HIGHLANDER', endpointType: EModelEndpoint.custom });
-        openMenu();
-        const input = screen.getByTestId('file-input') as HTMLInputElement;
-        fireEvent.click(screen.getByText('Cámara'));
-        expect(input.accept).toBe('image/*');
-        expect(input.getAttribute('capture')).toBe('environment');
-        expect(input.multiple).toBe(false);
-        fireEvent.click(screen.getByText('Fotos y galería'));
-        expect(input.accept).toBe('image/*');
-        expect(input.hasAttribute('capture')).toBe(false);
-        expect(input.multiple).toBe(true);
-        fireEvent.click(screen.getByText('Archivos y documentos (PDF)'));
-        expect(input.accept).toBe('application/pdf,.pdf');
-        expect(input.hasAttribute('capture')).toBe(false);
-        expect(click).toHaveBeenCalledTimes(3);
-        expect(screen.getByText('Upload to Provider')).toBeInTheDocument();
-      } finally {
-        click.mockRestore();
-      }
-    });
+    it.each(['HIGHLANDER', 'groq'])(
+      'uses distinct camera, gallery, and PDF input settings for %s',
+      (endpoint) => {
+        setupMocks();
+        const click = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+        try {
+          renderMenu({ endpoint, endpointType: EModelEndpoint.custom });
+          openMenu();
+          const input = screen.getByTestId('file-input') as HTMLInputElement;
+          fireEvent.click(screen.getByText('Cámara'));
+          expect(input.accept).toBe('image/*');
+          expect(input.getAttribute('capture')).toBe('environment');
+          expect(input.multiple).toBe(false);
+          fireEvent.click(screen.getByText('Fotos y galería'));
+          expect(input.accept).toBe('image/*');
+          expect(input.hasAttribute('capture')).toBe(false);
+          expect(input.multiple).toBe(true);
+          fireEvent.click(screen.getByText('Archivos y documentos (PDF)'));
+          expect(input.accept).toBe('application/pdf,.pdf');
+          expect(input.hasAttribute('capture')).toBe(false);
+          expect(click).toHaveBeenCalledTimes(3);
+          expect(screen.getByText('Upload to Provider')).toBeInTheDocument();
+        } finally {
+          click.mockRestore();
+        }
+      },
+    );
   });
 
   describe('Basic Rendering', () => {
