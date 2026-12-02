@@ -10,6 +10,8 @@ on:
       - 'packages/client/src/theme/themes/dark.ts'
       - 'client/src/components/Chat/**'
       - 'client/src/components/Auth/**'
+      - 'client/src/components/Nav/AccountSettings.tsx'
+      - 'client/src/components/Nav/HighlanderPlans*'
       - 'client/vite.config.ts'
       - 'client/index.html'
       - 'client/public/assets/highlander-*.png'
@@ -29,6 +31,8 @@ jobs:
         run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
       - name: Test native installation button
         run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false InstallHighlander.spec.tsx
+      - name: Test HIGHLANDER plan catalog
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false HighlanderPlans.spec.tsx
       - name: Verify HIGHLANDER PWA manifest and icons
         run: |
           node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('client/dist/manifest.webmanifest'));if(m.name!=='HIGHLANDER AI'||m.short_name!=='HIGHLANDER'||m.display!=='standalone')throw Error('Invalid PWA branding');for(const i of m.icons){const b=fs.readFileSync('client/dist/'+i.src);const [x,y]=i.sizes.split('x').map(Number);if(b.readUInt32BE(16)!==x||b.readUInt32BE(20)!==y)throw Error('Invalid icon '+i.src)}if(!fs.existsSync('client/dist/sw.js'))throw Error('Missing service worker');console.log('PWA manifest, icons and service worker OK')"
