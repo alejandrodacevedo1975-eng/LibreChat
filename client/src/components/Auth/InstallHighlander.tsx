@@ -5,6 +5,14 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+type InstallWindow = Window & { __highlanderInstallPrompt?: InstallPromptEvent | null };
+
+const installWindow = () => window as InstallWindow;
+
+function getPrompt() {
+  return installWindow().__highlanderInstallPrompt ?? null;
+}
+
 function isInstalled() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -14,49 +22,45 @@ function isInstalled() {
 
 export default function InstallHighlander() {
   const [installed, setInstalled] = useState(isInstalled);
-  const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
-  const [instructions, setInstructions] = useState(false);
+  const [prompt, setPrompt] = useState(getPrompt);
 
   useEffect(() => {
-    const onPrompt = (event: Event) => {
-      event.preventDefault();
-      setPrompt(event as InstallPromptEvent);
-    };
+    const sync = () => setPrompt(getPrompt());
     const onInstalled = () => {
+      installWindow().__highlanderInstallPrompt = null;
       setInstalled(true);
       setPrompt(null);
-      setInstructions(false);
     };
     const displayMode = window.matchMedia('(display-mode: standalone)');
     const onDisplayMode = () => setInstalled(isInstalled());
-    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('highlander-install-change', sync);
     window.addEventListener('appinstalled', onInstalled);
     displayMode.addEventListener('change', onDisplayMode);
+    sync();
     return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('highlander-install-change', sync);
       window.removeEventListener('appinstalled', onInstalled);
       displayMode.removeEventListener('change', onDisplayMode);
     };
   }, []);
 
   async function install() {
-    if (!prompt) {
-      setInstructions((value) => !value);
+    const nativePrompt = getPrompt();
+    if (!nativePrompt) {
+      setPrompt(null);
       return;
     }
-    setPrompt(null);
+    installWindow().__highlanderInstallPrompt = null;
+    window.dispatchEvent(new Event('highlander-install-change'));
     try {
-      await prompt.prompt();
-      const choice = await prompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setInstructions(false);
-      }
+      await nativePrompt.prompt();
+      await nativePrompt.userChoice;
     } catch {
-      setInstructions(true);
+      // Chrome controls when another native installation prompt is available.
     }
   }
 
-  if (installed) {
+  if (installed || !prompt) {
     return null;
   }
 
@@ -72,20 +76,6 @@ export default function InstallHighlander() {
         </svg>
         Instalar HIGHLANDER AI
       </button>
-      <p className="mt-2 text-xs text-text-secondary">Instala la aplicación gratis en tu celular.</p>
-      {instructions && (
-        <div role="status" className="mt-3 rounded-xl border border-border-light p-3 text-left text-xs text-text-primary">
-          {!window.isSecureContext ? (
-            <p>Para instalar, abre HIGHLANDER desde una conexión segura (HTTPS).</p>
-          ) : (
-            <>
-              <p>Android: abre el menú de Chrome (⋮) y elige Instalar aplicación o Añadir a pantalla de inicio.</p>
-              <p className="mt-2">iPhone: abre Safari, pulsa Compartir y selecciona Añadir a pantalla de inicio.</p>
-              <p className="mt-2">Si ya está instalada, ábrela desde el icono de HIGHLANDER.</p>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }

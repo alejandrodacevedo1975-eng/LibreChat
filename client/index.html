@@ -23,6 +23,18 @@
       }
     </style>
     <script>
+      // Capture the native installation event before React or the login screen loads.
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__highlanderInstallPrompt = event;
+        window.dispatchEvent(new Event('highlander-install-change'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__highlanderInstallPrompt = null;
+        window.dispatchEvent(new Event('highlander-install-change'));
+      });
+    </script>
+    <script>
       const theme = localStorage.getItem('color-theme');
       const loadingContainerStyle = document.createElement('style');
       let backgroundColor;

@@ -91,6 +91,8 @@ export default defineConfig(({ command }) => ({
       manifest: {
         name: 'HIGHLANDER AI',
         short_name: 'HIGHLANDER',
+        start_url: '/',
+        scope: '/',
         display: 'standalone',
         background_color: '#000000',
         theme_color: '#080808',
