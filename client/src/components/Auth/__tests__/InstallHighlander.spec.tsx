@@ -12,17 +12,7 @@ function storePrompt(value: ReturnType<typeof nativePrompt> | null) {
   Object.assign(window, { __highlanderInstallPrompt: value });
 }
 
-beforeEach(() => {
-  storePrompt(null);
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: jest.fn().mockReturnValue({
-      matches: false,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    }),
-  });
-});
+beforeEach(() => storePrompt(null));
 
 afterEach(() => storePrompt(null));
 
