@@ -61,20 +61,14 @@ function AuthLayout({
     <div className="relative flex min-h-screen flex-col bg-white dark:bg-gray-900">
       <Banner />
       <BlinkAnimation active={isFetching}>
-        <div
-          className="mt-6 flex h-10 w-full items-center justify-center gap-2 text-black dark:text-white"
-          role="img"
-          aria-label="HIGHLANDER AI"
-        >
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-lg border-2 border-current text-2xl font-bold"
-          >
-            H
-          </span>
-          <span aria-hidden="true" className="text-lg font-bold tracking-wider">
-            HIGHLANDER AI
-          </span>
+        <div className="mt-5 flex w-full justify-center px-4">
+          <img
+            src="/assets/highlander-logo.png"
+            alt="HIGHLANDER AI"
+            className="h-32 w-32 rounded-3xl object-contain"
+            width={128}
+            height={128}
+          />
         </div>
       </BlinkAnimation>
       <DisplayError />

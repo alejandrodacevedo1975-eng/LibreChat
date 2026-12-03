@@ -65,16 +65,24 @@ export default function InstallHighlander() {
   }
 
   return (
-    <div className="mt-5 border-t border-border-light pt-4 text-center">
+    <div className="mt-5 flex items-center gap-3 rounded-2xl border border-border-light px-3 py-3">
+      <img
+        src="/assets/highlander-192.png"
+        alt=""
+        className="h-11 w-11 shrink-0 rounded-xl object-contain"
+        width={44}
+        height={44}
+      />
+      <span className="min-w-0 flex-1 text-sm font-semibold text-black dark:text-white">
+        HIGHLANDER AI
+      </span>
       <button
         type="button"
         onClick={install}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-current px-3 py-3 text-sm font-semibold text-black hover:opacity-80 dark:text-white"
+        aria-label="Instalar HIGHLANDER AI"
+        className="min-h-10 shrink-0 rounded-full bg-black px-4 text-sm font-semibold text-white hover:opacity-80 dark:bg-white dark:text-black"
       >
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
-        </svg>
-        Instalar HIGHLANDER AI
+        Instalar
       </button>
     </div>
   );
