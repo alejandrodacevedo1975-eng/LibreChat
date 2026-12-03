@@ -1,4 +1,15 @@
 <p align="center">
+  <img src="client/public/assets/highlander-logo.png" alt="HIGHLANDER AI" width="256">
+</p>
+<h1 align="center">HIGHLANDER AI</h1>
+<p align="center">Asistente de inteligencia artificial basado en <a href="https://github.com/danny-avila/LibreChat">LibreChat</a>.</p>
+<p align="center"><a href="https://highlander-production.up.railway.app">Abrir HIGHLANDER AI</a></p>
+
+## Proyecto original: LibreChat
+
+La documentación siguiente describe las capacidades del proyecto base, no necesariamente las funciones habilitadas en HIGHLANDER AI. Se conservan la licencia y los créditos originales.
+
+<p align="center">
   <a href="https://librechat.ai">
     <img src="client/public/assets/logo.svg" height="256">
   </a>
