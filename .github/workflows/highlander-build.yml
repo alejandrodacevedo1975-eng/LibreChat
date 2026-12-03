@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - '.dockerignore'
+      - 'Dockerfile'
       - '.github/workflows/highlander-build.yml'
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'

@@ -10,6 +10,8 @@
 data-node
 meili_data*
 librechat*
+# Keep Highlander's tracked, environment-variable-only configuration in the image.
+!librechat.yaml
 Dockerfile*
 docs
 
