@@ -272,6 +272,20 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
   const loadTools = createToolLoader(signal, streamId, true);
   /** @type {Array<MongoFile>} */
   const requestFiles = req.body.files ?? [];
+  if (hasImageEditing(req)) {
+    const requestedIds = new Set(requestFiles.map((file) => file?.file_id));
+    if ([...requestedIds].some((id) => typeof id !== 'string' || id.length === 0)) {
+      throw new Error('No se pudo identificar un archivo adjunto.');
+    }
+    const ownedFiles = await db.getFiles(
+      { user: req.user.id, file_id: { $in: [...requestedIds] } },
+      null,
+      { file_id: 1 },
+    );
+    if (ownedFiles.length !== requestedIds.size) {
+      throw new Error('No se puede editar una foto sin acceso al archivo adjunto.');
+    }
+  }
   /** @type {string} */
   const conversationId = req.body.conversationId;
   /** @type {string | undefined} */

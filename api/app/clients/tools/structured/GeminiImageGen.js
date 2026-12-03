@@ -362,7 +362,7 @@ function createGeminiImageTool(fields = {}) {
           : imageFiles.length === 1
             ? imageFiles[0]
             : undefined;
-        if (!selected) {
+        if (!selected || !req.user?.id || String(selected.user) !== String(req.user.id)) {
           return errorResult(
             'No pude identificar la foto que quieres editar. Adjunta la foto y vuelve a intentarlo.',
           );

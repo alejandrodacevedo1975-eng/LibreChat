@@ -108,7 +108,7 @@ test('the chat tool uses the attached file and returns an image artifact once pe
   const { readFileSync } = require('node:fs');
   const { join } = require('node:path');
   const vm = require('node:vm');
-  const req = { body: { files: [{ type: 'image/png' }] } };
+  const req = { user: { id: 'test-user' }, body: { files: [{ type: 'image/png' }] } };
   assert.equal(configureImageEditing(req, endpoint, spec, config, active), true);
   const editor = mock.fn(async ({ reference: ref }) => {
     assert.equal(ref.mimeType, 'image/png');
@@ -156,10 +156,15 @@ test('the chat tool uses the attached file and returns an image artifact once pe
     req,
     isAgent: true,
     fileStrategy: 'local',
-    imageFiles: [{ file_id: 'photo-id', filepath: '/test/photo.png', type: 'image/png' }],
+    imageFiles: [
+      { file_id: 'photo-id', filepath: '/test/photo.png', type: 'image/png', user: 'test-user' },
+      { file_id: 'other-user-photo', filepath: '/test/other.png', type: 'image/png', user: 'other' },
+    ],
   });
   const [, missing] = await run({ prompt: 'Edita la foto', image_ids: ['not-attached'] });
   assert.equal(missing.content.length, 0);
+  const [, denied] = await run({ prompt: 'Edita otra foto', image_ids: ['other-user-photo'] });
+  assert.equal(denied.content.length, 0);
   assert.equal(editor.mock.callCount(), 0);
   const [, edited] = await run({ prompt: 'Edita la foto', image_ids: ['photo-id'] });
   assert.equal(edited.file_ids[0], 'output-id');
