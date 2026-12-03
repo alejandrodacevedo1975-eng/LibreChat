@@ -376,7 +376,7 @@ function createGeminiImageTool(fields = {}) {
             fileStrategy,
             maxBytes: MAX_IMAGE_BYTES,
           });
-          const { data, usage } = await requestImageEdit({
+          const { data, usage, model } = await requestImageEdit({
             key: process.env.OPENROUTER_KEY,
             prompt,
             reference: reference?.inlineData,
@@ -392,7 +392,7 @@ function createGeminiImageTool(fields = {}) {
             userId,
             conversationId: runnableConfig?.configurable?.thread_id,
             messageId: runnableConfig?.configurable?.run_id,
-            model: EDITOR_MODEL,
+            model: model || EDITOR_MODEL,
           });
           return [
             [
@@ -412,8 +412,14 @@ function createGeminiImageTool(fields = {}) {
             },
           ];
         } catch (error) {
+          if (error.message === 'invalid_editor_tier') {
+            return errorResult('El editor de imágenes no está configurado correctamente.');
+          }
           if (error.message === 'provider_402') {
             return errorResult('No pude editar la foto: faltan créditos en OpenRouter.');
+          }
+          if (error.message === 'provider_403') {
+            return errorResult('La clave de OpenRouter no permite esta edición. Revisa sus permisos y límite de gasto.');
           }
           if (error.message === 'invalid_reference') {
             return errorResult(

@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const { test, mock } = require('node:test');
 const {
   EDITOR_MODEL,
+  EDITOR_MODELS,
+  getEditorModel,
   MAX_IMAGE_BYTES,
   configureImageEditing,
   hasImageEditing,
@@ -37,25 +39,17 @@ test('only the configured Images preset is enabled and only with explicit opt-in
 
 test('requests a real image edit with original pixels, accepts the binary image response', async () => {
   const stub = mock.fn(async (url, options) => {
-    assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(url, 'https://openrouter.ai/api/v1/images');
     assert.equal(options.headers.Authorization, 'Bearer test');
     assert.equal(options.redirect, 'error');
     assert.deepEqual(JSON.parse(options.body), {
       model: EDITOR_MODEL,
-      modalities: ['image', 'text'],
-      stream: false,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'Cambiar solo la ropa.' },
-            { type: 'image_url', image_url: { url: image } },
-          ],
-        },
-      ],
+      prompt: 'Cambiar solo la ropa.',
+      n: 1,
+      input_references: [{ type: 'image_url', image_url: { url: image } }],
     });
     return Response.json({
-      choices: [{ message: { images: [{ image_url: { url: image } }] } }],
+      data: [{ b64_json: 'AQID' }],
       usage: { prompt_tokens: 4, completion_tokens: 9 },
     });
   });
@@ -65,8 +59,9 @@ test('requests a real image edit with original pixels, accepts the binary image 
       prompt: 'Cambiar solo la ropa.',
       reference,
       fetchImpl: stub,
+      env: {},
     }),
-    { data: 'AQID', usage: { prompt_tokens: 4, completion_tokens: 9 } },
+    { data: 'AQID', usage: { prompt_tokens: 4, completion_tokens: 9 }, model: EDITOR_MODEL },
   );
   assert.equal(stub.mock.callCount(), 1);
 });
@@ -94,7 +89,7 @@ test('text-only and remote image responses are not accepted, and 402 does not re
     await assert.rejects(
       requestImageEdit({
         reference,
-        fetchImpl: async () => Response.json({ choices: [{ message }] }),
+        fetchImpl: async () => Response.json({ data: [message] }),
       }),
       /missing_image/,
     );
@@ -171,4 +166,28 @@ test('the chat tool uses the attached file and returns an image artifact once pe
   assert.equal(edited.content[0].image_url.url, 'data:image/png;base64,BAUG');
   await run({ prompt: 'Intenta de nuevo', image_ids: ['photo-id'] });
   assert.equal(editor.mock.callCount(), 1);
+});
+
+test('three server-selected tiers use the image API; invalid tier fails before billing', async () => {
+  assert.equal(getEditorModel({}), EDITOR_MODELS.economic);
+  for (const [tier, model] of Object.entries(EDITOR_MODELS)) {
+    const stub = mock.fn(async (_url, options) => {
+      assert.equal(JSON.parse(options.body).model, model);
+      return Response.json({ data: [{ b64_json: 'AQID' }], usage: { cost: 0.05 } });
+    });
+    const result = await requestImageEdit({
+      key: 'test', prompt: 'Editar ropa', reference,
+      env: { HIGHLANDER_IMAGE_TIER: tier }, fetchImpl: stub,
+    });
+    assert.equal(result.model, model);
+    assert.equal(result.usage.cost, 0.05);
+    assert.equal(stub.mock.callCount(), 1);
+  }
+  const stub = mock.fn();
+  for (const tier of ['constructor', 'unknown']) {
+    await assert.rejects(requestImageEdit({
+      reference, env: { HIGHLANDER_IMAGE_TIER: tier }, fetchImpl: stub,
+    }), /invalid_editor_tier/);
+  }
+  assert.equal(stub.mock.callCount(), 0);
 });

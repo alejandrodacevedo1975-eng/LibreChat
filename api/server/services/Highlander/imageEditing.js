@@ -1,9 +1,21 @@
 const EDITOR_TOOL = 'gemini_image_gen';
 const CHAT_MODEL = 'google/gemini-3.1-flash-lite';
-const EDITOR_MODEL = 'google/gemini-2.5-flash-image';
+const EDITOR_MODELS = Object.freeze({
+  economic: 'google/gemini-3.1-flash-lite-image',
+  standard: 'google/gemini-3.1-flash-image',
+  premium: 'openai/gpt-image-2.6-sunburst',
+});
+const EDITOR_MODEL = EDITOR_MODELS.economic;
+function getEditorModel(env = process.env) {
+  const tier = env.HIGHLANDER_IMAGE_TIER || 'economic';
+  if (!Object.hasOwn(EDITOR_MODELS, tier)) {
+    throw new Error('invalid_editor_tier');
+  }
+  return EDITOR_MODELS[tier];
+}
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_BASE64 = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
-const IMAGE_DATA = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+const BASE64_DATA = /^[A-Za-z0-9+/]+={0,2}$/;
 const editRequests = new WeakSet();
 
 function configureImageEditing(req, endpoint, spec, appConfig = req.config, env = process.env) {
@@ -38,35 +50,31 @@ const editorInstructions = [
   'Para describir fotos o leer otros archivos, responde normalmente sin usar el editor.',
 ].join(' ');
 
-async function requestImageEdit({ key, prompt, reference, signal, fetchImpl = fetch }) {
+async function requestImageEdit({ key, prompt, reference, signal, env = process.env, fetchImpl = fetch }) {
   if (
     !reference?.data ||
     reference.data.length > MAX_BASE64 ||
+    !BASE64_DATA.test(reference.data) ||
     !['image/png', 'image/jpeg', 'image/webp'].includes(reference.mimeType)
   ) {
     throw new Error('invalid_reference');
   }
 
+  const model = getEditorModel(env);
   const timeout = AbortSignal.timeout(110_000);
-  const response = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
+  const response = await fetchImpl('https://openrouter.ai/api/v1/images', {
     method: 'POST',
     redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: EDITOR_MODEL,
-      modalities: ['image', 'text'],
-      stream: false,
-      messages: [
+      model,
+      prompt,
+      n: 1,
+      input_references: [
         {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            {
-              type: 'image_url',
-              image_url: { url: 'data:' + reference.mimeType + ';base64,' + reference.data },
-            },
-          ],
+          type: 'image_url',
+          image_url: { url: 'data:' + reference.mimeType + ';base64,' + reference.data },
         },
       ],
     }),
@@ -77,18 +85,19 @@ async function requestImageEdit({ key, prompt, reference, signal, fetchImpl = fe
   }
 
   const payload = await response.json();
-  const url = payload.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-  const match = typeof url === 'string' && url.length <= MAX_BASE64 + 32 && IMAGE_DATA.exec(url);
-  if (!match) {
+  const data = payload.data?.[0]?.b64_json;
+  if (typeof data !== 'string' || data.length > MAX_BASE64 || !BASE64_DATA.test(data)) {
     throw new Error('missing_image');
   }
-  return { data: match[2], usage: payload.usage };
+  return { data, usage: payload.usage, model };
 }
 
 module.exports = {
   EDITOR_TOOL,
   CHAT_MODEL,
   EDITOR_MODEL,
+  EDITOR_MODELS,
+  getEditorModel,
   MAX_IMAGE_BYTES,
   configureImageEditing,
   hasImageEditing,
