@@ -14,6 +14,14 @@ const {
 } = require('@librechat/api');
 const { getStrategyFunctions } = require('~/server/services/Files/strategies');
 const { spendTokens, getFiles } = require('~/models');
+const {
+  EDITOR_MODEL,
+  MAX_IMAGE_BYTES,
+  hasImageEditing,
+  requestImageEdit,
+} = require('~/server/services/Highlander/imageEditing');
+
+const completedHighlanderEdits = new WeakSet();
 
 /**
  * Configure proxy support for Google APIs
@@ -129,7 +137,7 @@ async function initializeGeminiClient(options = {}) {
  * @param {Object} params - Parameters
  * @returns {Promise<Array>} - Array of inline data objects
  */
-async function convertImagesToInlineData({ imageFiles, image_ids, req, fileStrategy }) {
+async function convertImagesToInlineData({ imageFiles, image_ids, req, fileStrategy, maxBytes }) {
   if (!image_ids || image_ids.length === 0) {
     return [];
   }
@@ -188,7 +196,12 @@ async function convertImagesToInlineData({ imageFiles, image_ids, req, fileStrat
       if (!stream) continue;
 
       const chunks = [];
+      let bytes = 0;
       for await (const chunk of stream) {
+        bytes += chunk.length;
+        if (maxBytes && bytes > maxBytes) {
+          throw new Error('Image exceeds editor size limit');
+        }
         chunks.push(chunk);
       }
       const buffer = Buffer.concat(chunks);
@@ -267,9 +280,16 @@ async function recordTokenUsage({ usageMetadata, req, userId, conversationId, mo
     return;
   }
 
-  const promptTokens = usageMetadata.prompt_token_count || usageMetadata.promptTokenCount || 0;
+  const promptTokens =
+    usageMetadata.prompt_token_count ||
+    usageMetadata.promptTokenCount ||
+    usageMetadata.prompt_tokens ||
+    0;
   const completionTokens =
-    usageMetadata.candidates_token_count || usageMetadata.candidatesTokenCount || 0;
+    usageMetadata.candidates_token_count ||
+    usageMetadata.candidatesTokenCount ||
+    usageMetadata.completion_tokens ||
+    0;
 
   if (promptTokens === 0 && completionTokens === 0) {
     logger.debug('[GeminiImageGen] No tokens to record');
@@ -324,6 +344,84 @@ function createGeminiImageTool(fields = {}) {
     async ({ prompt, image_ids, aspectRatio, imageSize }, runnableConfig) => {
       if (!prompt) {
         throw new Error('Missing required field: prompt');
+      }
+
+      if (hasImageEditing(req)) {
+        const errorResult = (text) => [
+          [{ type: ContentTypes.TEXT, text }],
+          { content: [], file_ids: [] },
+        ];
+        if (completedHighlanderEdits.has(req)) {
+          return errorResult(
+            'Solo se permite un intento de edición por mensaje. No vuelvas a llamar al editor.',
+          );
+        }
+        // Use only a photo validated and attached to this run, never an arbitrary URL or ID.
+        const selected = image_ids?.[0]
+          ? imageFiles.find((file) => file.file_id === image_ids[0])
+          : imageFiles.length === 1
+            ? imageFiles[0]
+            : undefined;
+        if (!selected) {
+          return errorResult(
+            'No pude identificar la foto que quieres editar. Adjunta la foto y vuelve a intentarlo.',
+          );
+        }
+        completedHighlanderEdits.add(req);
+        try {
+          const [reference] = await convertImagesToInlineData({
+            imageFiles: [selected],
+            image_ids: [selected.file_id],
+            req,
+            fileStrategy,
+            maxBytes: MAX_IMAGE_BYTES,
+          });
+          const { data, usage } = await requestImageEdit({
+            key: process.env.OPENROUTER_KEY,
+            prompt,
+            reference: reference?.inlineData,
+            signal: runnableConfig?.signal,
+          });
+          const buffer = await sharp(Buffer.from(data, 'base64'), { limitInputPixels: 16_000_000 })
+            .png()
+            .toBuffer();
+          const fileId = v4();
+          await recordTokenUsage({
+            usageMetadata: usage,
+            req,
+            userId,
+            conversationId: runnableConfig?.configurable?.thread_id,
+            messageId: runnableConfig?.configurable?.run_id,
+            model: EDITOR_MODEL,
+          });
+          return [
+            [
+              {
+                type: ContentTypes.TEXT,
+                text: 'HIGHLANDER muestra la foto editada. generated_image_id: "' + fileId + '"',
+              },
+            ],
+            {
+              content: [
+                {
+                  type: ContentTypes.IMAGE_URL,
+                  image_url: { url: 'data:image/png;base64,' + buffer.toString('base64') },
+                },
+              ],
+              file_ids: [fileId],
+            },
+          ];
+        } catch (error) {
+          if (error.message === 'provider_402') {
+            return errorResult('No pude editar la foto: faltan créditos en OpenRouter.');
+          }
+          if (error.message === 'invalid_reference') {
+            return errorResult(
+              'No pude leer esa foto. Vuelve a adjuntarla como JPG, PNG o WebP (máximo 12 MB).',
+            );
+          }
+          return errorResult('No pude recibir una foto editada. La foto original no cambió.');
+        }
       }
 
       logger.debug('[GeminiImageGen] Generating image', { aspectRatio, imageSize });

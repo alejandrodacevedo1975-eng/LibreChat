@@ -40,6 +40,7 @@ const AgentClient = require('~/server/controllers/agents/client');
 const { processAddedConvo } = require('./addedConvo');
 const { logViolation } = require('~/cache');
 const db = require('~/models');
+const { CHAT_MODEL, hasImageEditing } = require('~/server/services/Highlander/imageEditing');
 
 /**
  * Creates a tool loader function for the agent.
@@ -245,7 +246,13 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
     throw new Error('Agent not found');
   }
 
-  const modelsConfig = await getModelsConfig(req);
+  let modelsConfig = await getModelsConfig(req);
+  if (hasImageEditing(req) && primaryAgent.provider === 'HIGHLANDER' && modelsConfig?.HIGHLANDER) {
+    modelsConfig = {
+      ...modelsConfig,
+      HIGHLANDER: [...modelsConfig.HIGHLANDER, CHAT_MODEL],
+    };
+  }
   const validationResult = await validateAgentModel({
     req,
     res,

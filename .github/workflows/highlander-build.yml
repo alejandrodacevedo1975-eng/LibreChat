@@ -6,6 +6,10 @@ on:
       - '.github/workflows/highlander-build.yml'
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'
+      - 'api/server/services/Highlander/**'
+      - 'api/server/services/Endpoints/agents/build.js'
+      - 'api/server/services/Endpoints/agents/initialize.js'
+      - 'api/app/clients/tools/structured/GeminiImageGen.js'
       - 'client/src/style.css'
       - 'packages/client/src/theme/themes/dark.ts'
       - 'client/src/components/Chat/**'
@@ -25,6 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test api/server/services/Highlander/imageEditing.test.cjs
       - run: npm ci --no-audit --no-fund
       - run: npm run frontend
       - name: Test HIGHLANDER attachment menu
