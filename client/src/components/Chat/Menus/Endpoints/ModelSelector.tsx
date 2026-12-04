@@ -137,6 +137,26 @@ export default function ModelSelector({ startupConfig }: ModelSelectorProps) {
     return null;
   }
 
+  // HIGHLANDER's single-brand interface is opt-in via its explicit default label.
+  // Keep all specs available to the server and leave the original selector
+  // intact for other deployments. The label is not a model selection control.
+  if (
+    interfaceConfig.modelSelect === false &&
+    modelSpecs.some((spec) => spec.name === 'highlander-fast' && spec.label === 'HIGHLANDER AI') &&
+    modelSpecs.some((spec) => spec.name === 'highlander-pro') &&
+    modelSpecs.some((spec) => spec.name === 'highlander-general')
+  ) {
+    return (
+      <ModelSelectorChatProvider>
+        <ModelSelectorProvider startupConfig={startupConfig}>
+          <span className="my-1 flex h-9 items-center px-3 text-sm font-semibold text-text-primary">
+            HIGHLANDER AI
+          </span>
+        </ModelSelectorProvider>
+      </ModelSelectorChatProvider>
+    );
+  }
+
   return (
     <ModelSelectorChatProvider>
       <ModelSelectorProvider startupConfig={startupConfig}>
