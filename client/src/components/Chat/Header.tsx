@@ -3,6 +3,7 @@ import { useRecoilValue } from 'recoil';
 import { useMediaQuery } from '@librechat/client';
 import { getConfigDefaults, PermissionTypes, Permissions } from 'librechat-data-provider';
 import ModelSelector from './Menus/Endpoints/ModelSelector';
+import HighlanderHeaderActions from './HighlanderHeaderActions';
 import { useGetStartupConfig } from '~/data-provider';
 import ExportAndShareMenu from './ExportAndShareMenu';
 import { OpenSidebar, PresetsMenu } from './Menus';
@@ -40,6 +41,31 @@ function Header() {
   });
 
   const isSmallScreen = useMediaQuery('(max-width: 768px)');
+
+  const specs = startupConfig?.modelSpecs?.list ?? [];
+  const compactHighlander =
+    interfaceConfig.modelSelect === false &&
+    specs.some((spec) => spec.name === 'highlander-fast' && spec.label === 'HIGHLANDER AI') &&
+    specs.some((spec) => spec.name === 'highlander-pro') &&
+    specs.some((spec) => spec.name === 'highlander-general');
+
+  if (compactHighlander) {
+    return (
+      <div className="absolute top-0 z-10 flex h-[52px] w-full items-center justify-between gap-1 bg-gradient-to-b from-presentation to-transparent p-2 text-text-primary">
+        <div className="flex min-w-0 items-center gap-1">
+          <OpenSidebar className="shrink-0 md:hidden" />
+          {!(navVisible && isSmallScreen) && <ModelSelector startupConfig={startupConfig} />}
+        </div>
+        {!(navVisible && isSmallScreen) && (
+          <HighlanderHeaderActions
+            bookmarks={hasAccessToBookmarks === true}
+            multiConvo={hasAccessToMultiConvo === true}
+            temporaryChat={hasAccessToTemporaryChat === true}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="via-presentation/70 md:from-presentation/80 md:via-presentation/50 2xl:from-presentation/0 absolute top-0 z-10 flex h-[52px] w-full items-center justify-between bg-gradient-to-b from-presentation to-transparent p-2 font-semibold text-text-primary 2xl:via-transparent">

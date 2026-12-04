@@ -250,6 +250,25 @@ router.get('/', async function (req, res) {
 
     const balanceConfig = getBalanceConfig(appConfig);
     const cloudFront = buildCloudFrontStartupConfig();
+    const modelSpecs = sanitizeModelSpecs(appConfig?.modelSpecs);
+    // Never remove manual model selection unless both experimental flags are
+    // deliberately enabled. Restoring the old label restores the old menu.
+    const singleHeader =
+      process.env.HIGHLANDER_CORE_ENABLED === 'true' &&
+      process.env.HIGHLANDER_SINGLE_HEADER_ENABLED === 'true';
+    const publicModelSpecs = !singleHeader && modelSpecs?.list?.some(
+      (spec) => spec.name === 'highlander-fast' && spec.label === 'HIGHLANDER AI',
+    )
+      ? {
+          ...modelSpecs,
+          list: modelSpecs.list.map((spec) =>
+            spec.name === 'highlander-fast' && spec.label === 'HIGHLANDER AI'
+              ? { ...spec, label: 'HIGHLANDER Rápido' }
+              : spec,
+          ),
+        }
+      : modelSpecs;
+
 
     /** @type {TStartupConfig} */
     const payload = {
@@ -259,7 +278,7 @@ router.get('/', async function (req, res) {
       socialLogins: appConfig?.registration?.socialLogins ?? defaultSocialLogins,
       interface: appConfig?.interfaceConfig,
       turnstile: appConfig?.turnstileConfig,
-      modelSpecs: sanitizeModelSpecs(appConfig?.modelSpecs),
+      modelSpecs: publicModelSpecs,
       balance: balanceConfig,
       bundlerURL: process.env.SANDPACK_BUNDLER_URL,
       staticBundlerURL: process.env.SANDPACK_STATIC_BUNDLER_URL,

@@ -17,7 +17,11 @@ const azureAssistants = require('~/server/services/Endpoints/azureAssistants');
 const assistants = require('~/server/services/Endpoints/assistants');
 const { getEndpointsConfig } = require('~/server/services/Config');
 const agents = require('~/server/services/Endpoints/agents');
-const { updateFilesUsage } = require('~/models');
+const { updateFilesUsage, getMessages } = require('~/models');
+const {
+  chooseHighlanderRoute,
+  needsOwnedHistory,
+} = require('~/server/services/Highlander/coreRouter');
 
 const buildFunction = {
   [EModelEndpoint.agents]: agents.buildOptions,
@@ -26,6 +30,28 @@ const buildFunction = {
 };
 
 async function buildEndpointOption(req, res, next) {
+  // Only the native agent chat path opts into CORE. Keep all other middleware,
+  // authorization, model validation and attachment handling in place.
+  if (req.baseUrl.startsWith(EndpointURLs[EModelEndpoint.agents])) {
+    let ownedHistory;
+    if (needsOwnedHistory(req.body, req.config) && req.user?.id) {
+      try {
+        // This runs after conversation access validation. Read only the
+        // current user's attachment/content-type metadata, never message text.
+        ownedHistory = await getMessages(
+          { user: req.user.id, conversationId: req.body.conversationId },
+          'files.type content.type',
+        );
+      } catch {
+        // If history cannot be verified, preserve the original route.
+        logger.warn('[HIGHLANDER CORE] History unavailable; retaining existing route');
+      }
+    }
+    const route = chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory);
+    if (route) {
+      Object.assign(req.body, route);
+    }
+  }
   const { endpoint, endpointType } = req.body;
   const isAgents =
     isAgentsEndpoint(endpoint) || req.baseUrl.startsWith(EndpointURLs[EModelEndpoint.agents]);
