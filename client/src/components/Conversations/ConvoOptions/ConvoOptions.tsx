@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { QueryKeys } from 'librechat-data-provider';
 import { useQueryClient } from '@tanstack/react-query';
 import { DropdownPopup, Spinner, useToastContext } from '@librechat/client';
-import { Ellipsis, Share2, CopyPlus, Archive, Pen, Trash } from 'lucide-react';
+import { Ellipsis, EllipsisVertical, Share2, CopyPlus, Archive, Pen, Trash, Upload, Settings2 } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import type { TMessage } from 'librechat-data-provider';
 import {
@@ -29,6 +29,9 @@ function ConvoOptions({
   setIsPopoverActive,
   isActiveConvo,
   isShiftHeld = false,
+  headerMode = false,
+  onExport,
+  onTools,
 }: {
   conversationId: string | null;
   title: string | null;
@@ -38,6 +41,9 @@ function ConvoOptions({
   setIsPopoverActive: (open: boolean) => void;
   isActiveConvo: boolean;
   isShiftHeld?: boolean;
+  headerMode?: boolean;
+  onExport?: () => void;
+  onTools?: () => void;
 }) {
   const localize = useLocalize();
   const queryClient = useQueryClient();
@@ -183,13 +189,14 @@ function ConvoOptions({
     });
   }, [conversationId, duplicateConversation]);
 
+  const hasSavedConversation = Boolean(conversationId && conversationId !== 'new' && conversationId !== 'search');
   const dropdownItems = useMemo(
     () => [
       {
         label: localize('com_ui_share'),
         onClick: shareHandler,
         icon: <Share2 className="icon-sm mr-2 text-text-primary" aria-hidden="true" />,
-        show: startupConfig && startupConfig.sharedLinksEnabled,
+        show: hasSavedConversation && Boolean(startupConfig?.sharedLinksEnabled),
         ariaHasPopup: 'dialog' as const,
         ariaControls: 'share-conversation-dialog',
         /** NOTE: THE FOLLOWING PROPS ARE REQUIRED FOR MENU ITEMS THAT OPEN DIALOGS */
@@ -199,11 +206,13 @@ function ConvoOptions({
       },
       {
         label: localize('com_ui_rename'),
+        show: hasSavedConversation,
         onClick: renameHandler,
         icon: <Pen className="icon-sm mr-2 text-text-primary" aria-hidden="true" />,
       },
       {
         label: localize('com_ui_duplicate'),
+        show: hasSavedConversation,
         onClick: handleDuplicateClick,
         hideOnClick: false,
         icon: isDuplicateLoading ? (
@@ -214,6 +223,7 @@ function ConvoOptions({
       },
       {
         label: localize('com_ui_archive'),
+        show: hasSavedConversation,
         onClick: handleArchiveClick,
         hideOnClick: false,
         icon: isArchiveLoading ? (
@@ -223,7 +233,20 @@ function ConvoOptions({
         ),
       },
       {
+        label: localize('com_endpoint_export'),
+        show: hasSavedConversation && Boolean(onExport),
+        onClick: onExport,
+        icon: <Upload className="icon-sm mr-2 text-text-primary" aria-hidden="true" />,
+      },
+      {
+        label: 'Herramientas de conversación',
+        show: Boolean(onTools),
+        onClick: onTools,
+        icon: <Settings2 className="icon-sm mr-2 text-text-primary" aria-hidden="true" />,
+      },
+      {
         label: localize('com_ui_delete'),
+        show: hasSavedConversation,
         onClick: deleteHandler,
         icon: <Trash className="icon-sm mr-2 text-text-primary" aria-hidden="true" />,
         ariaHasPopup: 'dialog' as const,
@@ -244,6 +267,9 @@ function ConvoOptions({
       isDuplicateLoading,
       handleArchiveClick,
       handleDuplicateClick,
+      hasSavedConversation,
+      onExport,
+      onTools,
     ],
   );
 
@@ -300,11 +326,12 @@ function ConvoOptions({
         setIsOpen={setIsPopoverActive}
         trigger={
           <Ariakit.MenuButton
-            id={`conversation-menu-${conversationId}`}
+            id={`${headerMode ? 'header-conversation-menu' : 'conversation-menu'}-${conversationId}`}
             aria-label={localize('com_nav_convo_menu_options')}
             aria-expanded={isPopoverActive}
             className={cn(
               'inline-flex h-7 w-7 items-center justify-center gap-2 rounded-md border-none p-0 text-sm font-medium ring-ring-primary transition-all duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50',
+              headerMode && 'h-9 w-9 shrink-0 rounded-xl border border-border-light bg-presentation',
               isActiveConvo === true || isPopoverActive
                 ? 'opacity-100'
                 : 'opacity-0 focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 data-[open]:opacity-100',
@@ -318,7 +345,11 @@ function ConvoOptions({
               }
             }}
           >
-            <Ellipsis className="icon-md text-text-secondary" aria-hidden={true} />
+            {headerMode ? (
+              <EllipsisVertical className="icon-md text-text-secondary" aria-hidden={true} />
+            ) : (
+              <Ellipsis className="icon-md text-text-secondary" aria-hidden={true} />
+            )}
           </Ariakit.MenuButton>
         }
         items={dropdownItems}
@@ -352,6 +383,10 @@ export default memo(ConvoOptions, (prevProps, nextProps) => {
     prevProps.title === nextProps.title &&
     prevProps.isPopoverActive === nextProps.isPopoverActive &&
     prevProps.isActiveConvo === nextProps.isActiveConvo &&
-    prevProps.isShiftHeld === nextProps.isShiftHeld
+    prevProps.isShiftHeld === nextProps.isShiftHeld &&
+    prevProps.headerMode === nextProps.headerMode &&
+    prevProps.onExport === nextProps.onExport &&
+    prevProps.onTools === nextProps.onTools &&
+    prevProps.renameHandler === nextProps.renameHandler
   );
 });
