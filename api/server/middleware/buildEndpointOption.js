@@ -18,6 +18,7 @@ const assistants = require('~/server/services/Endpoints/assistants');
 const { getEndpointsConfig } = require('~/server/services/Config');
 const agents = require('~/server/services/Endpoints/agents');
 const { updateFilesUsage } = require('~/models');
+const { chooseHighlanderRoute } = require('~/server/services/Highlander/coreRouter');
 
 const buildFunction = {
   [EModelEndpoint.agents]: agents.buildOptions,
@@ -26,6 +27,14 @@ const buildFunction = {
 };
 
 async function buildEndpointOption(req, res, next) {
+  // Only the native agent chat path opts into CORE. Keep all other middleware,
+  // authorization, model validation and attachment handling in place.
+  if (req.baseUrl.startsWith(EndpointURLs[EModelEndpoint.agents])) {
+    const route = chooseHighlanderRoute(req.body, req.config);
+    if (route) {
+      Object.assign(req.body, route);
+    }
+  }
   const { endpoint, endpointType } = req.body;
   const isAgents =
     isAgentsEndpoint(endpoint) || req.baseUrl.startsWith(EndpointURLs[EModelEndpoint.agents]);
