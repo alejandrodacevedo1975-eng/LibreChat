@@ -1,20 +1,28 @@
-# HIGHLANDER CORE — fase 1 experimental
+# HIGHLANDER CORE — fase experimental
 
-La rama incorpora un supervisor determinista que puede seleccionar los motores ya configurados, no agentes LLM adicionales. No hace llamadas extra al clasificador, no crea agentes persistentes ni modifica MongoDB o credenciales.
+El supervisor determinista selecciona un motor de los ya configurados. No invoca un clasificador LLM adicional ni crea agentes persistentes. No se han incorporado proveedores premium, agentes autónomos adicionales, cambios de esquema ni credenciales.
 
-- Activación experimental: HIGHLANDER_CORE_ENABLED=true, únicamente en un entorno de pruebas independiente.
-- Consultas normales: ruta rápida existente; frases explícitas de complejidad: Pro; imágenes adjuntas: ruta visual existente.
-- Documentos, conversaciones existentes, regeneración, modos elegidos manualmente y herramientas especiales mantienen la ruta anterior.
-- La selección se limita a la primera solicitud de una conversación nueva. No hay cambio dinámico de modelos durante el historial ni fallback automático.
-- Los tres modos visibles se conservan hasta comprobar en extremo a extremo que fotos, edición, PDF, streaming y conversaciones continúan funcionando.
+## Activación y reversión
+
+- HIGHLANDER_CORE_ENABLED=true habilita el selector experimental.
+- HIGHLANDER_SINGLE_HEADER_ENABLED=true, junto con la bandera anterior, habilita la marca única y el menú superior compacto.
+- Sin ambas banderas, el selector manual permanece disponible. No activar ambas en producción antes de pruebas integrales.
+- Solo se usa la configuración de modelos aprobada; los controles de acceso, validación del modelo, adjuntos, edición de imágenes y streaming existentes siguen en su ruta original.
+
+## Selección
+- Chat nuevo normal: motor rápido. Frases explícitas de complejidad: Pro. Nueva fotografía: ruta visual existente.
+- Seguimientos de texto: se permite escalar a Pro o encaminar una nueva foto hacia el motor visual. El historial se consulta por usuario y conversación, con proyección de metadatos de archivos y tipos de contenido, sin lectura adicional del texto.
+- Si existen adjuntos o herramientas previos, falta historial, es un chat temporal o se trata de regeneración, edición o continuación, se conserva la ruta original. Pro se conserva en seguimientos normales; visual se conserva en conversaciones visuales.
+- PDF y demás documentos permanecen en su ruta existente. Se requiere verificación integral de adjuntos cruzados y estado de la conversación tras un cambio de motor.
+- No se implementan aún delegación multiagente real, cambio automático por error del proveedor, asignación por plan ni presupuestos nuevos.
 
 ## Pruebas
 Ejecutar desde api: npm test -- --runInBand server/services/Highlander/coreRouter.spec.js
 
-Antes de producción: validar autenticación Google y correo/contraseña, chat rápido, Pro, fotos propias y edición, PDF, respuestas en streaming, permisos de archivos, límites y costes. Probar desconexión y reanudación, cambios de contexto y restauración con bandera desactivada. No usar la base de datos de producción para pruebas.
+Antes de producción, usar entorno aislado: autenticación Google y correo, consultas normales/avanzadas, seguimiento de texto, fotos después de varios turnos, PDF, mezcla de fotos y documentos, edición de fotos propias, archivos de otra cuenta rechazados, streaming, reanudación, historial de modelos, menú de conversación y retorno al menú manual. Verificar costos y permisos. No reutilizar la base de datos de producción para pruebas.
 
-## Fases siguientes
-1. Auditar subagentes nativos y compatibilidad de herramientas de los proveedores. Diseñar grafo supervisor/especialistas con permisos mínimos y configuración de prueba aislada.
-2. Añadir delegación limitada, presupuestos y control de errores. QA/GUARD no pueden dar privilegios nuevos ni ejecutar acciones no autorizadas.
-3. Probar selección contextual en cada turno, incluyendo mensajes con adjuntos previos.
-4. Unificar presentación de modelos solamente después de pruebas de regresión y autorización de despliegue. Los nombres comerciales no deben afirmar que la empresa entrenó motores de terceros.
+## Siguientes etapas
+1. Delegación limitada a subagentes nativos, con permisos mínimos, límites y pruebas de proveedores.
+2. GUARD: presupuesto previo, límites y liquidación real de uso. QA: comprobaciones según la tarea, sin llamadas innecesarias.
+3. Recuperación de contraseña y verificación de correo: integrar API SES, probar remitente y dominio verificados, salir del sandbox con autorización de AWS. Nunca activar un botón de recuperación sin entrega funcional.
+4. Control de planes y créditos; publicación únicamente tras pruebas de regresión y aprobación.
