@@ -13,7 +13,7 @@ modelSpecs:
   enforce: false
   list:
     - name: 'highlander-fast'
-      label: 'HIGHLANDER Rápido'
+      label: 'HIGHLANDER AI'
       description: 'Conversación y programación de texto. Motor de terceros optimizado para velocidad.'
       default: true
       showIconInMenu: false
