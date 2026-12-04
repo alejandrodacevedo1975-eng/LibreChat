@@ -1,4 +1,4 @@
-const { chooseHighlanderRoute } = require('./coreRouter');
+const { chooseHighlanderRoute, needsOwnedHistory } = require('./coreRouter');
 
 const routes = [
   { name: 'highlander-fast', preset: { endpoint: 'groq', model: 'openai/gpt-oss-20b' } },
@@ -11,7 +11,7 @@ const base = { endpoint: 'groq', spec: 'highlander-fast', model: 'openai/gpt-oss
 const select = (body, cfg = config, flags = env) =>
   chooseHighlanderRoute({ ...base, ...body }, cfg, flags);
 
-describe('HIGHLANDER CORE initial route', () => {
+describe('HIGHLANDER CORE routing', () => {
   test('disabled by default', () => {
     expect(select({ text: 'Auditoría de código' }, config, {})).toBeNull();
   });
@@ -54,5 +54,45 @@ describe('HIGHLANDER CORE initial route', () => {
     const body = Object.freeze({ ...base, text: 'Auditoría de código' });
     chooseHighlanderRoute(body, config, env);
     expect(body.spec).toBe('highlander-fast');
+  });
+});
+
+describe('HIGHLANDER CORE authenticated follow-ups', () => {
+  const saved = { ...base, conversationId: 'existing', text: 'Auditoría de código' };
+  const history = [{ content: [{ type: 'text' }] }];
+  const selectSaved = (overrides, ownedHistory = history) =>
+    chooseHighlanderRoute({ ...saved, ...overrides }, config, env, ownedHistory);
+
+  test('requests history only for supported saved conversations', () => {
+    expect(needsOwnedHistory(saved, config, env)).toBe(true);
+    expect(needsOwnedHistory(base, config, env)).toBe(false);
+    expect(needsOwnedHistory(saved, config, {})).toBe(false);
+  });
+  test('selects Pro on a text-only follow-up', () => {
+    expect(selectSaved({})).toEqual({
+      spec: 'highlander-pro', endpoint: 'groq', model: 'openai/gpt-oss-120b',
+    });
+  });
+  test('routes a new photo in a text-only chat to the existing visual path', () => {
+    expect(selectSaved({ files: [{ type: 'image/jpeg' }] })).toEqual({
+      spec: 'highlander-general', endpoint: 'HIGHLANDER', model: 'openrouter/free',
+    });
+  });
+  test.each([
+    [[]], [null], [[{ files: [{ type: 'application/pdf' }] }]],
+    [[{ content: [{ type: 'tool_call' }] }]],
+    [[{ content: [{ type: 'image_url' }] }]],
+  ])('retains original model with missing or complex history', (ownedHistory) => {
+    expect(selectSaved({}, ownedHistory)).toBeNull();
+  });
+  test('retains visual model and previously selected Pro for normal follow-up', () => {
+    expect(selectSaved({ spec: 'highlander-general', endpoint: 'HIGHLANDER', model: 'openrouter/free' })).toBeNull();
+    expect(selectSaved({ spec: 'highlander-pro', model: 'openai/gpt-oss-120b', text: 'Hola' })).toBeNull();
+  });
+  test.each([
+    { isTemporary: true }, { isEdited: true }, { overrideConvoId: 'x' },
+    { overrideUserMessageId: 'x' }, { spec: 'constructor' },
+  ])('retains original route for special or invalid requests', (overrides) => {
+    expect(selectSaved(overrides)).toBeNull();
   });
 });
