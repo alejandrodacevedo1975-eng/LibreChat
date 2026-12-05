@@ -52,3 +52,24 @@ jobs:
       - name: Dispose test replica
         if: always()
         run: docker rm -f guard-mongo || true
+  free-provider-smoke:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/highlander-guard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify one explicitly free synthetic request
+        env:
+          HIGHLANDER_FREE_SMOKE_KEY: ${{ secrets.HIGHLANDER_FREE_SMOKE_KEY }}
+          HIGHLANDER_FREE_SMOKE_CONFIRM: 'true'
+        run: |
+          if [ -z "$HIGHLANDER_FREE_SMOKE_KEY" ]; then
+            echo "::notice::No dedicated key configured; real provider verification skipped."
+            exit 0
+          fi
+          node api/server/services/Highlander/guardFreeSmoke.cjs
