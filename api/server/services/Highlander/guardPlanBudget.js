@@ -18,7 +18,7 @@ const ASSUMPTIONS = Object.freeze({
   MX: Object.freeze({ currency: 'MXN', minorPerUsd: 2100, taxBps: 1600 }),
   ES: Object.freeze({ currency: 'EUR', minorPerUsd: 100, taxBps: 2100 }),
 });
-const POLICY = Object.freeze({ apiBps: 3000, affiliateBps: Object.freeze({ free: 0, basic: 2000, plus: 2000, pro: 1000, business: 1000, enterprise: 1000 }), paymentBps: 500, feeBps: 550 });
+const POLICY = Object.freeze({ apiBps: 2000, affiliateBps: Object.freeze({ free: 0, basic: 2000, plus: 2000, pro: 1000, business: 1000, enterprise: 1000 }), paymentBps: 500, feeBps: 550 });
 function ceilDiv(a, b) { return (a + b - 1n) / b; }
 
 function estimatePlan(country, plan, scenario = 'preview') {
