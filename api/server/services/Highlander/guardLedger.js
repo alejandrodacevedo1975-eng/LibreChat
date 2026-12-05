@@ -105,7 +105,22 @@ function createGuardLedger({ client, budgets, reservations }) {
     });
   }
 
-  return { reserve, settle };
+  // Keep the provider reference even when the usage amount is absent.
+  async function recordGeneration({ id, userId, period, generationId }) {
+    validId(id);
+    keys({ userId, period });
+    if (typeof generationId !== 'string' || !generationId || generationId.length > 200) {
+      throw new Error('invalid_generation_id');
+    }
+    const result = await reservations.updateOne(
+      { _id: id, userId, period, state: 'held',
+        $or: [{ generationId: { $exists: false } }, { generationId }] },
+      { $set: { generationId } },
+    );
+    if (result.matchedCount !== 1) throw new Error('generation_conflict');
+  }
+
+  return { reserve, settle, recordGeneration };
 }
 
 module.exports = { createGuardLedger };
