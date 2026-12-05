@@ -13,7 +13,19 @@ async function smoke({env=process.env,fetchImpl=fetch}={}){
   const r=await fetchImpl(BASE+path,{method:body?'POST':'GET',redirect:'error',
     signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+key,
     ...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
-  if(!r.ok)throw Error('smoke_http_'+r.status);
+  if(!r.ok){
+   // Never log raw provider errors, request bodies, headers, or credentials.
+   const stage=path==='/key'?'key':path==='/chat/completions'?'completion':'catalog';
+   let reason='other';
+   try{
+    const message=String((await r.json())?.error?.message??'');
+    if(/data policy|data collection|privacy|zero data retention|\bzdr\b/i.test(message))reason='privacy_policy';
+    else if(/no endpoints|no available provider|no provider/i.test(message))reason='no_eligible_endpoint';
+    else if(/rate limit|quota/i.test(message))reason='quota';
+    else if(/credit|balance|payment/i.test(message))reason='budget';
+   }catch{}
+   throw Error('smoke_'+stage+'_http_'+r.status+'_'+reason);
+  }
   return r.json();
  }
  const info=(await call('/key')).data;
