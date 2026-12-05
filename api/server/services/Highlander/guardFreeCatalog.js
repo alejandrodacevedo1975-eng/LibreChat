@@ -3,6 +3,10 @@
 // Public reference list, NOT an approved production catalog.
 // Both model prices and account-wide quotas must be checked independently.
 const CANDIDATES = Object.freeze([
+  Object.freeze({ model: 'nvidia/nemotron-3.5-lightning:free',
+    name: 'Nemotron 3.5 Lightning', source: 'https://openrouter.ai/nvidia/nemotron-3.5-lightning:free' }),
+  Object.freeze({ model: 'google/gemma-4-26b-a4b-it:free',
+    name: 'Gemma 4 26B A4B', source: 'https://openrouter.ai/google/gemma-4-26b-a4b-it:free' }),
   Object.freeze({ model: 'nvidia/nemotron-3-ultra-550b-a55b:free',
     name: 'Nemotron 3 Ultra', source: 'https://openrouter.ai/nvidia/nemotron-3-ultra-550b-a55b:free' }),
   Object.freeze({ model: 'baidu/ernie-5.5-flash-preview:free',
