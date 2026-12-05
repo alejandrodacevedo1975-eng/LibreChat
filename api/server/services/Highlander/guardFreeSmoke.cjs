@@ -26,14 +26,16 @@ async function smoke({env=process.env,fetchImpl=fetch}={}){
  const endpoint=catalog.endpoints.find(e=>e.model_id===MODEL&&
    typeof e.tag==='string'&&/^[a-zA-Z0-9._/-]{1,100}$/.test(e.tag)&&
    typeof e.provider_name==='string'&&e.provider_name&&
-   ['prompt','completion','request'].every(k=>Object.hasOwn(e.pricing??{},k)&&zero(e.pricing[k]))&&
+   // Free endpoint metadata may omit request pricing; the explicit request
+   // ceiling of zero below remains mandatory. Every returned price must be zero.
+   ['prompt','completion'].every(k=>Object.hasOwn(e.pricing??{},k)&&zero(e.pricing[k]))&&
    Object.values(e.pricing).every(zero)&&Array.isArray(e.supported_parameters)&&
-   e.supported_parameters.some(p=>p==='max_tokens'||p==='max_completion_tokens'));
+   e.supported_parameters.includes('max_tokens'));
  if(!endpoint)throw Error('smoke_no_zero_price_endpoint');
  // Only this synthetic message, never user data. No fallback or retries.
  const result=await call('/chat/completions',{model:MODEL,
    messages:[{role:'user',content:'Responde únicamente: OK'}],stream:false,
-   max_completion_tokens:64,
+   max_tokens:64,
    provider:{only:[endpoint.tag],allow_fallbacks:false,require_parameters:true,
      max_price:{prompt:0,completion:0,request:0},data_collection:'deny'}});
  if(result.model!==MODEL||result.provider!==endpoint.provider_name||
