@@ -3,7 +3,7 @@ Fecha: 2026-12-05. Documento de planificación; no cambia producción.
 ## Decisiones comerciales
 - Mercado: Colombia, México y España. Priorizar GPT y Gemini en México; Claude para tareas profesionales; Groq para velocidad y costo bajo. No confundir encuestas o tráfico referido con número de usuarios activos.
 - Mantener los precios públicos de vista previa hasta aprobación de nuevas tarifas. México: escenario de precios MXN 109/299/1499/2999/6999, aún propuesta.
-- API: usuario acepta reducir el presupuesto de suscripciones del 30% al 20% del precio bruto. Pendiente modificar y probar guardPlanBudget.js; la rama todavía calcula 30%. Medir calidad y consumo antes de publicar; incluye financiación de API, no otros servicios.
+- API: usuario acepta reducir el presupuesto de suscripciones del 30% al 20% del precio bruto. Actualizado a 20% en guardPlanBudget.js; seis pruebas del presupuesto superadas en simulación. Medir calidad y consumo antes de publicar; incluye financiación de API, no otros servicios.
 - Afiliados: solo ventas directas pagadas, no registros. Básico/Plus 20%; Pro/Business/Enterprise 10%; Gratis 0%. Retención de 30 días y exclusión de fraude/reembolso; seis meses de comisiones por referido como propuesta pendiente de confirmación expresa. Sin multinivel.
 - FINANCE: conciliación, comisiones, retiros, estados financieros; GUARD comprueba fraude y límites; pagos mediante software determinista, idempotencia y autorización humana al inicio. Sin permisos bancarios para el LLM.
 ## HIGHLANDER FREE (propuesta solicitada)
@@ -26,8 +26,8 @@ Fuentes revisadas 2026-12-05:
 Ejemplo de escala: 10000 activos x 10 solicitudes = 100000 diarias. Cuota gratis de 200000 tokens/día de GPT-OSS 20B a 1000 tokens totales por consulta da como máximo 200 consultas por día por ese límite, antes de otros límites. No hay evidencia de una API gratis ilimitada que cubra ese volumen.
 ## Orden de trabajo y estado
 1. CORE: selector inicial en producción, no supervisor multiagente completo. Mantener login Google, adjuntos, PDF, diseño y cuentas existentes.
-2. GUARD: módulos experimentales de reserva y liquidación, adaptador premium aislado, presupuesto comercial y comisiones en rama highlander-guard. No conectado a chat real. Actualizar 20% en simulación, luego pruebas reales aisladas y reconciliación. No activar gasto antes de autorización.
-3. FREE: diseñar y probar límites y catálogo de costo cero; auditoría de rutas existentes antes de limitar chat público.
+2. GUARD: módulos experimentales de reserva y liquidación, adaptador premium aislado, presupuesto comercial y comisiones en rama highlander-guard. No conectado a chat real. 20% actualizado y probado en simulación; faltan pruebas reales aisladas y reconciliación. No activar gasto antes de autorización.
+3. FREE: guardFree.js y nueve pruebas simuladas implementadas; todavía sin catálogo aprobado, credenciales aisladas, provisión de cuotas por proveedor, cliente de inferencia ni integración en rutas. Requiere auditoría y prueba real aislada antes de activación.
 4. Catálogo premium: revisar IDs/precios/condiciones de OpenRouter, GPT/Gemini/Claude, permisos por plan, clave independiente con límite externo, prueba aislada autorizada.
 5. FINANCE: pasarela, webhooks firmados, conciliación, afiliados y retiros con auditoría; seguridad y verificación de pagos antes de cobrar.
 6. QA y RESEARCH: precisión, fuentes, investigación y validaciones sin duplicar costo automáticamente.
