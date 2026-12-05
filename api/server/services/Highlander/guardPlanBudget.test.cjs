@@ -26,3 +26,22 @@ test('Mexican price proposal does not modify the preview', () => {
 test('invalid inputs never resolve to a price', () => {
   for (const args of [['XX','pro'],['MX','enterprise'],['CO','pro','mx-proposal'],['__proto__','pro'],['MX','constructor']]) assert.throws(() => estimatePlan(...args));
 });
+
+test('affiliate rates follow subscription tier across countries and proposals', () => {
+  const rates = { free: 0, basic: 2000, plus: 2000, pro: 1000, business: 1000, enterprise: 1000 };
+  for (const [country, plans] of Object.entries(PREVIEW)) {
+    for (const plan of Object.keys(plans)) {
+      const q = estimatePlan(country, plan);
+      assert.equal(q.affiliateBps, rates[plan]);
+      assert.equal(q.affiliateReserveMinor, Math.ceil(q.grossMinor * rates[plan] / 10000));
+      assert.equal(q.apiReserveMinor, Math.floor(q.grossMinor * 3000 / 10000));
+    }
+  }
+  for (const plan of Object.keys(MX_PROPOSAL)) {
+    const q = estimatePlan('MX', plan, 'mx-proposal');
+    assert.equal(q.affiliateBps, rates[plan]);
+    assert.equal(q.affiliateReserveMinor, Math.ceil(q.grossMinor * rates[plan] / 10000));
+  }
+  assert.equal(estimatePlan('CO','pro').affiliateReserveMinor,9990);
+  assert.equal(estimatePlan('CO','business').affiliateReserveMinor,19990);
+});
