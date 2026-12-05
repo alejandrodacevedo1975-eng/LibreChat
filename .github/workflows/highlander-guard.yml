@@ -21,4 +21,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test api/server/services/Highlander/guard.test.cjs api/server/services/Highlander/guardPremium.test.cjs api/server/services/Highlander/guardPlanBudget.test.cjs api/server/services/Highlander/guardFree.test.cjs api/server/services/Highlander/guardFreeText.test.cjs api/server/services/Highlander/guardCommercial.test.cjs
+      - run: node --test api/server/services/Highlander/guard.test.cjs api/server/services/Highlander/guardPremium.test.cjs api/server/services/Highlander/guardPlanBudget.test.cjs api/server/services/Highlander/guardFree.test.cjs api/server/services/Highlander/guardFreeText.test.cjs api/server/services/Highlander/guardCommercial.test.cjs api/server/services/Highlander/guardResearchQA.test.cjs
