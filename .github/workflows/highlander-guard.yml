@@ -69,7 +69,7 @@ jobs:
           HIGHLANDER_FREE_SMOKE_CONFIRM: 'true'
         run: |
           if [ -z "$HIGHLANDER_FREE_SMOKE_KEY" ]; then
-            echo "::notice::No dedicated key configured; real provider verification skipped."
-            exit 0
+            echo "::error::Dedicated FREE key missing; provider verification not completed."
+            exit 1
           fi
           node api/server/services/Highlander/guardFreeSmoke.cjs
