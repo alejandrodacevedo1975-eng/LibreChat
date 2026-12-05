@@ -18,7 +18,7 @@ const ASSUMPTIONS = Object.freeze({
   MX: Object.freeze({ currency: 'MXN', minorPerUsd: 2100, taxBps: 1600 }),
   ES: Object.freeze({ currency: 'EUR', minorPerUsd: 100, taxBps: 2100 }),
 });
-const POLICY = Object.freeze({ apiBps: 3000, affiliateBps: 2000, paymentBps: 500, feeBps: 550 });
+const POLICY = Object.freeze({ apiBps: 3000, affiliateBps: Object.freeze({ free: 0, basic: 2000, plus: 2000, pro: 1000, business: 1000, enterprise: 1000 }), paymentBps: 500, feeBps: 550 });
 function ceilDiv(a, b) { return (a + b - 1n) / b; }
 
 function estimatePlan(country, plan, scenario = 'preview') {
@@ -32,7 +32,7 @@ function estimatePlan(country, plan, scenario = 'preview') {
   const gross = BigInt(prices[plan]);
   // Planning assumption: displayed gross price includes consumption tax.
   const tax = ceilDiv(gross * BigInt(taxBps), BigInt(10000 + taxBps));
-  const affiliate = ceilDiv(gross * BigInt(POLICY.affiliateBps), 10000n);
+  const affiliate = ceilDiv(gross * BigInt(POLICY.affiliateBps[plan]), 10000n);
   const payment = ceilDiv(gross * BigInt(POLICY.paymentBps), 10000n);
   const api = gross * BigInt(POLICY.apiBps) / 10000n;
   const remaining = gross - tax - affiliate - payment - api;
@@ -42,7 +42,7 @@ function estimatePlan(country, plan, scenario = 'preview') {
   return Object.freeze({
     country, plan, scenario, currency, status: 'proposal_only',
     grossMinor: Number(gross), taxReserveMinor: Number(tax),
-    affiliateReserveMinor: Number(affiliate), paymentReserveMinor: Number(payment),
+    affiliateBps: POLICY.affiliateBps[plan], affiliateReserveMinor: Number(affiliate), paymentReserveMinor: Number(payment),
     apiReserveMinor: Number(api), remainingBeforeOperatingCostsMinor: Number(remaining),
     budgetMicros: Number(budgetMicros), providerCreditsMicros: Number(providerCreditsMicros),
   });
