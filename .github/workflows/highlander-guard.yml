@@ -1,0 +1,24 @@
+name: HIGHLANDER GUARD tests
+on:
+  push:
+    branches:
+      - highlander-guard
+    paths:
+      - 'api/server/services/Highlander/guard*'
+      - '.github/workflows/highlander-guard.yml'
+  pull_request:
+    paths:
+      - 'api/server/services/Highlander/guard*'
+      - '.github/workflows/highlander-guard.yml'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test api/server/services/Highlander/guard.test.cjs
