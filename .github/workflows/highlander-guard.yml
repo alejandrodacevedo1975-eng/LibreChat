@@ -12,6 +12,9 @@ on:
       - '.github/workflows/highlander-guard.yml'
 permissions:
   contents: read
+concurrency:
+  group: highlander-guard-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   guard:
     runs-on: ubuntu-latest
