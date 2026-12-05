@@ -19,8 +19,8 @@ test('free plan has no paid API budget', () => {
 test('Mexican price proposal does not modify the preview', () => {
   assert.equal(estimatePlan('MX','pro').grossMinor,54900);
   assert.equal(estimatePlan('MX','pro','mx-proposal').grossMinor,149900);
-  assert.equal(estimatePlan('MX','pro','mx-proposal').apiReserveMinor,44970);
-  assert.equal(estimatePlan('MX','pro','mx-proposal').providerCreditsMicros,20297900);
+  assert.equal(estimatePlan('MX','pro','mx-proposal').apiReserveMinor,29980);
+  assert.equal(estimatePlan('MX','pro','mx-proposal').providerCreditsMicros,13531933);
   assert.equal(estimatePlan('MX','enterprise','mx-proposal').grossMinor,699900);
 });
 test('invalid inputs never resolve to a price', () => {
@@ -34,7 +34,7 @@ test('affiliate rates follow subscription tier across countries and proposals', 
       const q = estimatePlan(country, plan);
       assert.equal(q.affiliateBps, rates[plan]);
       assert.equal(q.affiliateReserveMinor, Math.ceil(q.grossMinor * rates[plan] / 10000));
-      assert.equal(q.apiReserveMinor, Math.floor(q.grossMinor * 3000 / 10000));
+      assert.equal(q.apiReserveMinor, Math.floor(q.grossMinor * 2000 / 10000));
     }
   }
   for (const plan of Object.keys(MX_PROPOSAL)) {
@@ -44,4 +44,10 @@ test('affiliate rates follow subscription tier across countries and proposals', 
   }
   assert.equal(estimatePlan('CO','pro').affiliateReserveMinor,9990);
   assert.equal(estimatePlan('CO','business').affiliateReserveMinor,19990);
+});
+
+test('Colombian API limits reflect 20% across all paid plans', () => {
+  for (const [plan, expected] of Object.entries({ basic: 3980, plus: 9980, pro: 19980, business: 39980 })) {
+    assert.equal(estimatePlan('CO', plan).apiReserveMinor, expected);
+  }
 });
