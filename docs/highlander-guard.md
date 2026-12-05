@@ -20,3 +20,11 @@ Presupuestos: identificador único global:<periodo> o user:<id>:<periodo>, activ
 6. Pruebas de regresión de chat, archivos, PDF, fotos, OAuth y menú. Revisar en entorno de pruebas antes de producción.
 
 La implementación todavía no intercepta llamadas existentes ni asigna presupuestos a usuarios. Groq y OpenRouter actuales permanecen sin modificaciones.
+
+## Adaptador premium experimental
+
+`guardPremium.js` prepara una sola inferencia de texto sin streaming. Requiere las variables HIGHLANDER_PREMIUM_ENABLED=true y HIGHLANDER_PREMIUM_OPENROUTER_KEY, catálogo aprobado por servidor con modelos exactos y tarifas vigentes, proveedor fijo, permiso vigente y contador conservador de tokens específico del modelo. Reserva antes de enviar, limita el precio unitario y la salida, no solicita herramientas ni reintentos ni fallback. Registra el identificador de generación y liquida según usage.cost más el recargo de financiación configurado. Si falta evidencia de costo, retiene los fondos. El límite de precio unitario no garantiza un máximo absoluto de gasto; requiere verificar razonamiento y tokens facturados con cada proveedor.
+
+Pruebas simuladas: node --test api/server/services/Highlander/guard.test.cjs api/server/services/Highlander/guardPremium.test.cjs
+
+El adaptador no está conectado a una ruta pública, ni existe todavía un catálogo de producción habilitado, un contador de tokens validado para cada modelo, ni un proceso automático de conciliación de reservas incompletas. Antes de activar: probar persistencia del identificador de generación, errores y sobrecostos en MongoDB aislado; revisar costos reales, clave separada con límite de gasto y recuperación tras reinicios. No compartir las claves en chats ni incorporarlas al repositorio.
