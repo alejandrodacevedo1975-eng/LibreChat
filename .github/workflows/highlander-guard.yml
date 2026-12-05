@@ -1,0 +1,78 @@
+name: HIGHLANDER GUARD tests
+on:
+  push:
+    branches:
+      - highlander-guard
+    paths:
+      - 'api/server/services/Highlander/guard*'
+      - '.github/workflows/highlander-guard.yml'
+  pull_request:
+    paths:
+      - 'api/server/services/Highlander/guard*'
+      - '.github/workflows/highlander-guard.yml'
+permissions:
+  contents: read
+concurrency:
+  group: highlander-guard-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test api/server/services/Highlander/guard.test.cjs api/server/services/Highlander/guardPremium.test.cjs api/server/services/Highlander/guardPlanBudget.test.cjs api/server/services/Highlander/guardFree.test.cjs api/server/services/Highlander/guardFreeText.test.cjs api/server/services/Highlander/guardCommercial.test.cjs api/server/services/Highlander/guardResearchQA.test.cjs api/server/services/Highlander/guardStudioBuilder.test.cjs api/server/services/Highlander/guardMuapi.test.cjs api/server/services/Highlander/guardAdsAdmin.test.cjs api/server/services/Highlander/guardIntegration.test.cjs
+  mongo-transactions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start disposable replica set
+        run: |
+          docker run -d --name guard-mongo -p 127.0.0.1:27018:27017 mongo:7.0 --replSet guardci --bind_ip_all
+          for i in $(seq 1 40); do
+            if docker exec guard-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 1
+          done
+          docker exec guard-mongo mongosh --quiet --eval 'rs.initiate({_id:"guardci",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 40); do
+            if docker exec guard-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install test-only MongoDB driver
+        run: npm install --prefix "$RUNNER_TEMP/guard-test-deps" --ignore-scripts --no-audit --no-fund mongodb@6.20.0
+      - name: Verify real atomic transactions
+        env:
+          NODE_PATH: ${{ runner.temp }}/guard-test-deps/node_modules
+        run: node --test api/server/services/Highlander/guardMongo.integration.cjs
+      - name: Dispose test replica
+        if: always()
+        run: docker rm -f guard-mongo || true
+  free-provider-smoke:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/highlander-guard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify one explicitly free synthetic request
+        env:
+          HIGHLANDER_FREE_SMOKE_KEY: ${{ secrets.HIGHLANDER_FREE_SMOKE_KEY }}
+          HIGHLANDER_FREE_SMOKE_CONFIRM: 'true'
+        run: |
+          if [ -z "$HIGHLANDER_FREE_SMOKE_KEY" ]; then
+            echo "::error::Dedicated FREE key missing; provider verification not completed."
+            exit 1
+          fi
+          node api/server/services/Highlander/guardFreeSmoke.cjs
