@@ -27,7 +27,7 @@ Ejemplo de escala: 10000 activos x 10 solicitudes = 100000 diarias. Cuota gratis
 ## Orden de trabajo y estado
 1. CORE: selector inicial en producción, no supervisor multiagente completo. Mantener login Google, adjuntos, PDF, diseño y cuentas existentes.
 2. GUARD: módulos experimentales de reserva y liquidación, adaptador premium aislado, presupuesto comercial y comisiones en rama highlander-guard. No conectado a chat real. 20% actualizado y probado en simulación; faltan pruebas reales aisladas y reconciliación. No activar gasto antes de autorización.
-3. FREE: guardFree.js y nueve pruebas simuladas implementadas; todavía sin catálogo aprobado, credenciales aisladas, provisión de cuotas por proveedor, cliente de inferencia ni integración en rutas. Requiere auditoría y prueba real aislada antes de activación.
+3. FREE: guardFree.js, catálogo de candidatos guardFreeCatalog.js y adaptador aislado guardFreeText.js implementados; 18 pruebas simuladas superadas entre ambos conjuntos. Catálogo vacío por defecto; faltan aprobación comercial/privacidad por proveedor, clave separada, validación de precio en vivo, provisión de cuotas, auditoría persistente e integración segura en rutas. Requiere pruebas reales aisladas antes de activación.
 4. Catálogo premium: revisar IDs/precios/condiciones de OpenRouter, GPT/Gemini/Claude, permisos por plan, clave independiente con límite externo, prueba aislada autorizada.
 5. FINANCE: pasarela, webhooks firmados, conciliación, afiliados y retiros con auditoría; seguridad y verificación de pagos antes de cobrar.
 6. QA y RESEARCH: precisión, fuentes, investigación y validaciones sin duplicar costo automáticamente.
