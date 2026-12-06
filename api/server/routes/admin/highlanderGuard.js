@@ -30,4 +30,10 @@ router.get('/provider-costs', (_req, res) => {
   if (process.env.HIGHLANDER_PROVIDER_COST_MONITOR !== 'true') return res.sendStatus(404);
   return res.json(providerCostMonitor.snapshot());
 });
+router.get('/studio', async (_req, res) => {
+  const { readStudioReport } = require('~/server/services/Highlander/studioBridge');
+  const result = await readStudioReport();
+  if (result.state !== 'ok') return res.sendStatus(503);
+  return res.json(result.value);
+});
 module.exports = router;
