@@ -84,3 +84,49 @@ test('unverified charge cannot settle', async () => {
   await assert.rejects(gateway({principal:{user:'u',tenant:'t'},provider:'p',model:'m',kind:'chat',invoke:async()=>({})}),/finance_reconciliation_pending/);
   assert.equal(settled,false);
 });
+
+const { createSecurityMonitor, isSecurityOperator } = require('../securityMonitor');
+const { summarizeUserCosts } = require('../financeReport');
+test('monitor counts and alerts once per minute per category', () => {
+  let now=0;
+  const alerts=[];
+  const m=createSecurityMonitor({now:()=>now,onAlert:a=>alerts.push(a)});
+  for(let i=0;i<12;i++) m.record('generation_access_denied','GET');
+  assert.equal(m.snapshot().counts.generation_access_denied,12);
+  assert.equal(alerts.length,1);
+  assert.equal(m.snapshot().durable,false);
+  now=60000;
+  assert.equal(m.snapshot().counts.generation_access_denied,0);
+  for(let i=0;i<10;i++) m.record('generation_access_denied','GET');
+  assert.equal(alerts.length,2);
+});
+test('monitor ignores unknown event and survives alert sink failure', () => {
+  const m=createSecurityMonitor({now:()=>0,onAlert:()=>{throw Error('sink failure');}});
+  assert.equal(m.record('unknown','GET'),false);
+  for(let i=0;i<10;i++) m.record('two_factor_rate_limited','POST');
+  assert.equal(m.snapshot().counts.two_factor_rate_limited,10);
+});
+test('platform security operators require explicit identity and no tenant scope', () => {
+  const id='0123456789abcdef01234567';
+  assert.equal(isSecurityOperator({id},id),true);
+  assert.equal(isSecurityOperator({id},''),false);
+  assert.equal(isSecurityOperator({id,tenantId:'t'},id),false);
+  assert.equal(isSecurityOperator({id:'different'},id),false);
+  assert.equal(isSecurityOperator(null,id),false);
+});
+const ops=[
+  {_id:'a',tenant:'t',user:'u',status:'settled',actual:90},
+  {_id:'b',tenant:'t',user:'u',status:'reserved',quote:30},
+  {_id:'c',tenant:'t',user:'v',status:'settled',actual:20},
+];
+test('finance report separates verified settled amounts and pending reservations', () => {
+  const r=summarizeUserCosts({tenant:'t',operations:ops});
+  assert.equal(r.actualMicroUsd,110);
+  assert.equal(r.reservedMicroUsd,30);
+  assert.deepEqual(r.rows[0],{user:'u',actualMicroUsd:90,reservedMicroUsd:30,settled:1,pending:1});
+});
+test('finance report fails closed for cross-tenant, duplicate or invalid monetary records', () => {
+  assert.throws(()=>summarizeUserCosts({tenant:'other',operations:ops}),/report_scope_mismatch/);
+  assert.throws(()=>summarizeUserCosts({tenant:'t',operations:[ops[0],ops[0]]}),/invalid_report_record/);
+  assert.throws(()=>summarizeUserCosts({tenant:'t',operations:[{...ops[0],actual:-1}]}),/invalid_report_amount/);
+});
