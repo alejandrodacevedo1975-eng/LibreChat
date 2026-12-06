@@ -167,3 +167,56 @@ test('usage observations rotate at UTC midnight and snapshots cannot mutate stor
   assert.equal(m.snapshot().rows.length,0);
   assert.equal(m.snapshot().dayUtc,'1970-01-02');
 });
+
+const {usdToMicroUsd,createOpenRouterCostReader,observeMuApiDebit}=require('../providerCosts');
+const costReceipt={provider:'openrouter',operationId:'operation-1',generationId:'gen-test-1',model:'vendor/model'};
+const providerData={id:'gen-test-1',model:'vendor/model',is_byok:false,cancelled:false,finish_reason:'stop',total_cost:0.0015};
+test('provider cost conversion is conservative and rejects invalid values',()=>{
+  for(const [usd,micro] of [[0,0],[0.0015,1500],[0.000001,1],[1e-7,1],[0.00000101,2],[12.345678,12345678]]) assert.equal(usdToMicroUsd(usd),micro);
+  for(const value of [null,'0',-1,NaN,Infinity,Number.MAX_VALUE]) assert.throws(()=>usdToMicroUsd(value));
+});
+test('OpenRouter reader uses only official cost endpoint and server receipt',async()=>{
+  const calls=[];
+  const reader=createOpenRouterCostReader({apiKey:'test-not-a-real-secret',fetchImpl:async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>({data:{...providerData,external_user:'private',prompt:'private'}})};}});
+  const result=await reader(costReceipt);
+  assert.equal(calls[0][0],'https://openrouter.ai/api/v1/generation?id=gen-test-1');
+  assert.equal(calls[0][1].method,'GET');
+  assert.equal(calls[0][1].redirect,'error');
+  assert.equal(calls[0][1].headers.Authorization,'Bearer test-not-a-real-secret');
+  assert.equal(result.reportedMicroUsd,1500);
+  assert.equal(result.state,'provider_reported');
+  assert.equal(result.evidenceId,'openrouter:gen-test-1');
+  assert.equal(result.verified,undefined);
+  assert.equal(JSON.stringify(result).includes('private'),false);
+});
+test('OpenRouter rejects malformed receipts before any request',async()=>{
+  const reader=createOpenRouterCostReader({apiKey:'synthetic',fetchImpl:async()=>{throw Error('must not call');}});
+  for(const receipt of [null,{...costReceipt,generationId:'https://evil.test'},{...costReceipt,provider:'groq'},{...costReceipt,operationId:''}]) assert.equal((await reader(receipt)).reason,'invalid_receipt');
+});
+test('OpenRouter mismatches, BYOK, cancellation and unknown costs remain pending',async()=>{
+  for(const override of [{id:'gen-other'},{model:'other/model'},{is_byok:true},{cancelled:true},{finish_reason:null},{total_cost:null},{total_cost:-1}]){
+    const reader=createOpenRouterCostReader({apiKey:'synthetic',fetchImpl:async()=>({ok:true,json:async()=>({data:{...providerData,...override}})})});
+    const result=await reader(costReceipt);
+    assert.equal(result.state,'pending');
+    assert.equal(result.reportedMicroUsd,null);
+  }
+});
+test('OpenRouter unavailable or failed lookup never reports zero cost',async()=>{
+  for(const fetchImpl of [async()=>({ok:false,status:429}),async()=>{throw Error('secret');}]){
+    const result=await createOpenRouterCostReader({apiKey:'synthetic',fetchImpl})(costReceipt);
+    assert.equal(result.reportedMicroUsd,null);
+    assert.equal(result.state,'pending');
+    assert.equal(JSON.stringify(result).includes('secret'),false);
+  }
+});
+test('MuAPI debit is provisional and never settlement evidence',()=>{
+  const receipt={provider:'muapi',operationId:'op-1',requestId:'request-1'};
+  const response={request_id:'request-1',status:'processing',cost:{amount_usd:0.0042,refunded:false}};
+  const result=observeMuApiDebit({receipt,response});
+  assert.equal(result.state,'provisional_debit');
+  assert.equal(result.reportedMicroUsd,4200);
+  assert.equal(result.verified,undefined);
+  assert.equal(observeMuApiDebit({receipt,response:{...response,cost:{amount_usd:0.0042,refunded:true}}}).reportedMicroUsd,null);
+  assert.equal(observeMuApiDebit({receipt,response:{...response,request_id:'different'}}).state,'pending');
+  assert.equal(observeMuApiDebit({receipt,response:{...response,cost:{refunded:false}}}).state,'pending');
+});
