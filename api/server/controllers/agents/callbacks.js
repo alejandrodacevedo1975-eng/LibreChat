@@ -18,6 +18,8 @@ const { processFileCitations } = require('~/server/services/Files/Citations');
 const { processCodeOutput, runPreviewFinalize } = require('~/server/services/Files/Code/process');
 const { saveBase64Image } = require('~/server/services/Files/process');
 
+const { captureOpenRouterResponse } = require('~/server/services/Highlander/providerCostRuntime');
+
 class ModelEndHandler {
   /**
    * @param {Array<UsageMetadata>} collectedUsage
@@ -33,11 +35,12 @@ class ModelEndHandler {
    *   providers don't emit `additional_kwargs.signatures`, so capture is also
    *   a no-op for them even when the map is provided.
    */
-  constructor(collectedUsage, collectedThoughtSignatures = null) {
+  constructor(collectedUsage, collectedThoughtSignatures = null, authenticatedUser = null) {
     if (!Array.isArray(collectedUsage)) {
       throw new Error('collectedUsage must be an array');
     }
     this.collectedUsage = collectedUsage;
+    this.authenticatedUser = authenticatedUser;
     this.collectedThoughtSignatures = collectedThoughtSignatures;
   }
 
@@ -79,6 +82,7 @@ class ModelEndHandler {
         });
       }
 
+      captureOpenRouterResponse({ user: this.authenticatedUser, output: data?.output, provider: agentContext.provider });
       const usage = data?.output?.usage_metadata;
       if (!usage) {
         return this.finalize(errorMessage);
@@ -220,6 +224,7 @@ function getDefaultHandlers({
   toolEndCallback,
   collectedUsage,
   collectedThoughtSignatures = null,
+  authenticatedUser = null,
   streamId = null,
   toolExecuteOptions = null,
   summarizationOptions = null,
@@ -231,7 +236,7 @@ function getDefaultHandlers({
     );
   }
   const handlers = {
-    [GraphEvents.CHAT_MODEL_END]: new ModelEndHandler(collectedUsage, collectedThoughtSignatures),
+    [GraphEvents.CHAT_MODEL_END]: new ModelEndHandler(collectedUsage, collectedThoughtSignatures, authenticatedUser),
     [GraphEvents.TOOL_END]: new ToolEndHandler(toolEndCallback, logger),
     [GraphEvents.ON_RUN_STEP]: {
       /**
