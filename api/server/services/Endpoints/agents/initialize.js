@@ -226,6 +226,7 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
 
   const eventHandlers = getDefaultHandlers({
     res,
+    authenticatedUser: req.user?.id,
     toolExecuteOptions,
     summarizationOptions,
     aggregateContent,
