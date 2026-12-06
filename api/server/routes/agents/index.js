@@ -19,6 +19,7 @@ const chat = require('./chat');
 const { LIMIT_MESSAGE_IP, LIMIT_MESSAGE_USER } = process.env ?? {};
 
 const { canAccessGenerationJob } = require('~/server/services/Highlander/jobAccess');
+const { recordSecurityEvent } = require('~/server/services/Highlander/securityRuntime');
 
 const router = express.Router();
 
@@ -67,6 +68,7 @@ router.get('/chat/stream/:streamId', async (req, res) => {
   }
 
   if (!canAccessGenerationJob(job, req.user)) {
+    recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
@@ -182,6 +184,7 @@ router.get('/chat/status/:conversationId', async (req, res) => {
   }
 
   if (!canAccessGenerationJob(job, req.user)) {
+    recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
@@ -240,6 +243,7 @@ router.post('/chat/abort', async (req, res) => {
 
   if (job && jobStreamId) {
     if (!canAccessGenerationJob(job, req.user)) {
+      recordSecurityEvent('generation_access_denied', req.method);
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
