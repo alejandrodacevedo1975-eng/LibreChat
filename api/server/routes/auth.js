@@ -20,7 +20,6 @@ const { loginController } = require('~/server/controllers/auth/LoginController')
 const { findBalanceByUser, upsertBalanceFields } = require('~/models');
 const { getAppConfig } = require('~/server/services/Config');
 const middleware = require('~/server/middleware');
-const twoFactorIpLimiter = require('~/server/middleware/limiters/twoFactorIpLimiter');
 
 const setBalanceConfig = createSetBalanceConfig({
   getAppConfig,
@@ -86,12 +85,12 @@ router.post(
   resetPasswordController,
 );
 
-router.post('/2fa/enable', middleware.requireJwtAuth, twoFactorIpLimiter, enable2FA);
-router.post('/2fa/verify', middleware.requireJwtAuth, twoFactorIpLimiter, verify2FA);
-router.post('/2fa/verify-temp', twoFactorIpLimiter, middleware.checkBan, verify2FAWithTempToken);
-router.post('/2fa/confirm', middleware.requireJwtAuth, twoFactorIpLimiter, confirm2FA);
-router.post('/2fa/disable', middleware.requireJwtAuth, twoFactorIpLimiter, disable2FA);
-router.post('/2fa/backup/regenerate', middleware.requireJwtAuth, twoFactorIpLimiter, regenerateBackupCodes);
+router.post('/2fa/enable', middleware.requireJwtAuth, enable2FA);
+router.post('/2fa/verify', middleware.requireJwtAuth, verify2FA);
+router.post('/2fa/verify-temp', middleware.checkBan, verify2FAWithTempToken);
+router.post('/2fa/confirm', middleware.requireJwtAuth, confirm2FA);
+router.post('/2fa/disable', middleware.requireJwtAuth, disable2FA);
+router.post('/2fa/backup/regenerate', middleware.requireJwtAuth, regenerateBackupCodes);
 
 router.get('/graph-token', middleware.requireJwtAuth, graphTokenController);
 
