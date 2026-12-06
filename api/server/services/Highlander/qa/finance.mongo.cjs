@@ -12,6 +12,14 @@ test('FINANCE real replica-set transactions, concurrency, duplicate evidence and
     const db = client.db('highlander_finance_ci');
     const operations = await db.createCollection('highlander_finance_operations_v1');
     const scopes = await db.createCollection('highlander_finance_scopes_v1');
+    const unprotected = createFinanceLedger(createMongoFinanceStore({ client, db }));
+    await assert.rejects(unprotected.reserve({
+      operationId: 'missing-index', tenant: 'test-tenant', user: 'test-user',
+      provider: 'openrouter', model: 'synthetic', quote: 1,
+      caps: { userDay: 100, userMonth: 100, platformDay: 100, platformMonth: 100 },
+    }), /finance_evidence_index_required/);
+    assert.equal(await operations.countDocuments(), 0);
+    assert.equal(await scopes.countDocuments(), 0);
     await operations.createIndex({ provider: 1, evidenceId: 1 }, {
       name: 'unique_provider_evidence',
       unique: true,
