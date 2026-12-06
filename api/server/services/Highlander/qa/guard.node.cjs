@@ -220,3 +220,41 @@ test('MuAPI debit is provisional and never settlement evidence',()=>{
   assert.equal(observeMuApiDebit({receipt,response:{...response,request_id:'different'}}).state,'pending');
   assert.equal(observeMuApiDebit({receipt,response:{...response,cost:{refunded:false}}}).state,'pending');
 });
+
+const {createProviderCostMonitor}=require('../providerCostRuntime');
+test('provider monitor deduplicates a generation and does not claim reconciled costs',async()=>{
+  let reads=0;
+  const m=createProviderCostMonitor({now:()=>0,read:async r=>{reads++;return {state:'provider_reported',generationId:r.generationId,model:r.model,reportedMicroUsd:1500};}});
+  const receipt={user:ua,generationId:'gen-a',model:'vendor/model'};
+  assert.equal(await m.observe(receipt),true);
+  assert.equal(await m.observe({...receipt,user:ub}),false);
+  assert.equal(reads,1);
+  assert.equal(m.snapshot().reportedMicroUsd,1500);
+  assert.equal(m.snapshot().actualCostMicroUsd,null);
+  assert.deepEqual(m.snapshot().rows,[{user:ua,reportedMicroUsd:1500,generations:1}]);
+});
+test('provider monitor rejects invalid input, keeps unknown pending and limits capacity',async()=>{
+  const m=createProviderCostMonitor({now:()=>0,maxReceipts:1,read:async()=>({state:'pending'})});
+  assert.equal(await m.observe({user:'invalid',generationId:'gen-a',model:'m'}),false);
+  await m.observe({user:ua,generationId:'gen-a',model:'m'});
+  assert.equal(await m.observe({user:ub,generationId:'gen-b',model:'m'}),false);
+  assert.equal(m.snapshot().reportedMicroUsd,null);
+  assert.equal(m.snapshot().pendingGenerations,1);
+  assert.equal(m.snapshot().droppedObservations,1);
+});
+test('provider monitor does not trust mismatched returned evidence',async()=>{
+  const m=createProviderCostMonitor({now:()=>0,read:async()=>({state:'provider_reported',generationId:'gen-other',model:'m',reportedMicroUsd:4})});
+  await m.observe({user:ua,generationId:'gen-a',model:'m'});
+  assert.equal(m.snapshot().reportedGenerations,0);
+  assert.equal(m.snapshot().reportedMicroUsd,null);
+});
+test('usage breakdown separates Groq, OpenRouter and unattributed model metadata',()=>{
+  const m=createUsageMonitor({now:()=>0});
+  m.observe({user:ua,context:'message',usage:[
+    {provider:'groq',model:'openai/gpt-oss-20b',input_tokens:3,output_tokens:4},
+    {provider:'HIGHLANDER',model:'vendor/model',input_tokens:5,output_tokens:6},
+    {input_tokens:7,output_tokens:8}
+  ]});
+  assert.deepEqual(m.snapshot().providerUsage.map(p=>[p.provider,p.reportedInputTokens]),[['groq',3],['openrouter',5],['unknown',7]]);
+  assert.equal(m.snapshot().actualCostMicroUsd,null);
+});
