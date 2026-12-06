@@ -18,10 +18,7 @@ const chat = require('./chat');
 
 const { LIMIT_MESSAGE_IP, LIMIT_MESSAGE_USER } = process.env ?? {};
 
-/** Untenanted jobs (pre-multi-tenancy) remain accessible if the userId check passes. */
-function hasTenantMismatch(job, user) {
-  return job.metadata?.tenantId != null && job.metadata.tenantId !== user.tenantId;
-}
+const { canAccessGenerationJob } = require('~/server/services/Highlander/jobAccess');
 
 const router = express.Router();
 
@@ -69,11 +66,7 @@ router.get('/chat/stream/:streamId', async (req, res) => {
     });
   }
 
-  if (job.metadata?.userId && job.metadata.userId !== req.user.id) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-
-  if (hasTenantMismatch(job, req.user)) {
+  if (!canAccessGenerationJob(job, req.user)) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
@@ -188,11 +181,7 @@ router.get('/chat/status/:conversationId', async (req, res) => {
     return res.json({ active: false });
   }
 
-  if (job.metadata.userId !== req.user.id) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-
-  if (hasTenantMismatch(job, req.user)) {
+  if (!canAccessGenerationJob(job, req.user)) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
@@ -250,12 +239,7 @@ router.post('/chat/abort', async (req, res) => {
   logger.debug(`[AgentStream] Computed jobStreamId: ${jobStreamId}`);
 
   if (job && jobStreamId) {
-    if (job.metadata?.userId && job.metadata.userId !== userId) {
-      logger.warn(`[AgentStream] Unauthorized abort attempt for ${jobStreamId} by user ${userId}`);
-      return res.status(403).json({ error: 'Unauthorized' });
-    }
-
-    if (hasTenantMismatch(job, req.user)) {
+    if (!canAccessGenerationJob(job, req.user)) {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
