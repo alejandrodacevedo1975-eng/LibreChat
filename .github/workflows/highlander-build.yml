@@ -6,6 +6,8 @@ on:
       - '.dockerignore'
       - 'Dockerfile'
       - '.github/workflows/highlander-build.yml'
+      - '.github/workflows/highlander-guard-qa.yml'
+      - 'api/server/routes/agents/index.js'
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'
       - 'api/server/services/Highlander/**'
