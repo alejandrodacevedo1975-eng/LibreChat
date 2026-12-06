@@ -13,27 +13,17 @@ const { getUserById } = require('~/models');
  */
 const verify2FAWithTempToken = async (req, res) => {
   try {
-    const { tempToken, token, backupCode } = req.body ?? {};
-    if (typeof tempToken !== 'string' || !tempToken || tempToken.length > 4096) {
+    const { tempToken, token, backupCode } = req.body;
+    if (!tempToken) {
       return res.status(400).json({ message: 'Missing temporary token' });
     }
 
     let payload;
     try {
-      payload = jwt.verify(tempToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      payload = jwt.verify(tempToken, process.env.JWT_SECRET);
     } catch (err) {
-      logger.warn('[2FA] Temporary token verification failed');
+      logger.error('Failed to verify temporary token:', err);
       return res.status(401).json({ message: 'Invalid or expired temporary token' });
-    }
-
-    if (!payload || typeof payload !== 'object' || payload.twoFAPending !== true ||
-        typeof payload.userId !== 'string' || !/^[a-f0-9]{24}$/i.test(payload.userId)) {
-      return res.status(401).json({ message: 'Invalid or expired temporary token' });
-    }
-    const validOtp = typeof token === 'string' && /^[0-9]{6}$/.test(token);
-    const validBackup = typeof backupCode === 'string' && /^[a-f0-9]{8}$/i.test(backupCode.trim());
-    if (validOtp === validBackup || (token != null && !validOtp) || (backupCode != null && !validBackup)) {
-      return res.status(400).json({ message: 'Provide one valid verification code' });
     }
 
     const user = await getUserById(payload.userId, '+totpSecret +backupCodes');
@@ -43,9 +33,9 @@ const verify2FAWithTempToken = async (req, res) => {
 
     const secret = await getTOTPSecret(user.totpSecret);
     let isVerified = false;
-    if (validOtp && secret) {
+    if (token) {
       isVerified = await verifyTOTP(secret, token);
-    } else if (validBackup) {
+    } else if (backupCode) {
       isVerified = await verifyBackupCode({ user, backupCode });
     }
 
