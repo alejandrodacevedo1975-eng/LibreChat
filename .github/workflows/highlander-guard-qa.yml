@@ -1,7 +1,7 @@
 name: HIGHLANDER GUARD QA
 on:
   push:
-    branches: ['highlander/guard-finance']
+    branches: ['highlander/guard-finance', 'highlander/monitor-release']
   pull_request:
     branches: ['main']
     paths:
