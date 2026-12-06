@@ -772,6 +772,8 @@ class AgentClient extends BaseClient {
     context = 'message',
     collectedUsage = this.collectedUsage,
   }) {
+    const { observeUsage } = require('~/server/services/Highlander/usageRuntime');
+    observeUsage({ user: this.options.req.user?.id, usage: collectedUsage, context });
     const result = await recordCollectedUsage(
       {
         spendTokens: db.spendTokens,

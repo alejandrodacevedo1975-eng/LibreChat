@@ -23,6 +23,7 @@ function hasTenantMismatch(job, user) {
   return job.metadata?.tenantId != null && job.metadata.tenantId !== user.tenantId;
 }
 
+const { recordSecurityEvent } = require('~/server/services/Highlander/securityRuntime');
 const router = express.Router();
 
 /**
@@ -70,10 +71,12 @@ router.get('/chat/stream/:streamId', async (req, res) => {
   }
 
   if (job.metadata?.userId && job.metadata.userId !== req.user.id) {
+    recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
   if (hasTenantMismatch(job, req.user)) {
+    recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
@@ -189,10 +192,12 @@ router.get('/chat/status/:conversationId', async (req, res) => {
   }
 
   if (job.metadata.userId !== req.user.id) {
+    recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
   if (hasTenantMismatch(job, req.user)) {
+    recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
@@ -220,7 +225,7 @@ router.get('/chat/status/:conversationId', async (req, res) => {
 router.post('/chat/abort', async (req, res) => {
   logger.debug(`[AgentStream] ========== ABORT ENDPOINT HIT ==========`);
   logger.debug(`[AgentStream] Method: ${req.method}, Path: ${req.path}`);
-  logger.debug(`[AgentStream] Body:`, req.body);
+  // Never log request bodies.
 
   const { streamId, conversationId, abortKey } = req.body;
   const userId = req.user?.id;
@@ -252,11 +257,13 @@ router.post('/chat/abort', async (req, res) => {
   if (job && jobStreamId) {
     if (job.metadata?.userId && job.metadata.userId !== userId) {
       logger.warn(`[AgentStream] Unauthorized abort attempt for ${jobStreamId} by user ${userId}`);
-      return res.status(403).json({ error: 'Unauthorized' });
+      recordSecurityEvent('generation_access_denied', req.method);
+    return res.status(403).json({ error: 'Unauthorized' });
     }
 
     if (hasTenantMismatch(job, req.user)) {
-      return res.status(403).json({ error: 'Unauthorized' });
+      recordSecurityEvent('generation_access_denied', req.method);
+    return res.status(403).json({ error: 'Unauthorized' });
     }
 
     logger.debug(`[AgentStream] Job found, aborting: ${jobStreamId}`);

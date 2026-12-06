@@ -6,9 +6,12 @@ on:
       - '.dockerignore'
       - 'Dockerfile'
       - '.github/workflows/highlander-build.yml'
+      - '.github/workflows/highlander-guard-qa.yml'
+      - 'api/server/routes/agents/index.js'
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'
       - 'api/server/services/Highlander/**'
+      - 'api/server/routes/admin/highlanderGuard*'
       - 'api/server/services/Endpoints/agents/build.js'
       - 'api/server/services/Endpoints/agents/initialize.js'
       - 'api/app/clients/tools/structured/GeminiImageGen.js'
@@ -34,6 +37,24 @@ jobs:
       - run: node --test api/server/services/Highlander/imageEditing.test.cjs
       - run: npm ci --no-audit --no-fund
       - run: npm run frontend
+      - name: FINANCE integration with disposable MongoDB
+        run: |
+          set -eu
+          docker run --rm -d --name highlander-finance-ci -p 127.0.0.1:27019:27019 mongo:8.0 --replSet highlander-ci --bind_ip_all --port 27019
+          trap 'docker rm -f highlander-finance-ci >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do
+            if docker exec highlander-finance-ci mongosh --port 27019 --quiet --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | grep -qx 1; then break; fi
+            sleep 1
+          done
+          docker exec highlander-finance-ci mongosh --port 27019 --quiet --eval 'rs.initiate({_id:"highlander-ci",members:[{_id:0,host:"127.0.0.1:27019"}]})'
+          for i in $(seq 1 60); do
+            if docker exec highlander-finance-ci mongosh --port 27019 --quiet --eval 'db.hello().isWritablePrimary' 2>/dev/null | grep -qx true; then break; fi
+            sleep 1
+          done
+          cd api
+          node --test server/services/Highlander/qa/finance.mongo.cjs
+      - name: Test GUARD HTTP route authorization
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/highlanderGuard.spec.js
       - name: Test HIGHLANDER attachment menu
         run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
       - name: Test native installation button
