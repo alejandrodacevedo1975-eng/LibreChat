@@ -96,8 +96,20 @@ function createFinanceLedger(store, now = () => new Date()) {
 function createMongoFinanceStore({ client, db }) {
   const operations = db.collection('highlander_finance_operations_v1');
   const scopes = db.collection('highlander_finance_scopes_v1');
+  // No automatic schema changes. Verify the invariant before any transactional write.
+  async function verifyEvidenceIndex() {
+    const indexes = await operations.listIndexes().toArray();
+    const valid = indexes.some(index => index.unique === true && index.sparse !== true &&
+      index.hidden !== true && Object.keys(index.key ?? {}).join(',') === 'provider,evidenceId' &&
+      index.key.provider === 1 && index.key.evidenceId === 1 &&
+      Object.keys(index.partialFilterExpression ?? {}).length === 1 &&
+      index.partialFilterExpression.status === 'settled' &&
+      (!index.collation || index.collation.locale === 'simple'));
+    if (!valid) throw new Error('finance_evidence_index_required');
+  }
   return {
     async transaction(work) {
+      await verifyEvidenceIndex();
       const session = client.startSession();
       try {
         return await session.withTransaction(async () => work({
