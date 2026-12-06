@@ -33,6 +33,14 @@ Estado: propuesta técnica en rama de pruebas. No es una certificación ni garan
 ## Puerta de publicación
 Pruebas de autorización, escalamiento de privilegios, aislamiento, rate limits, seguridad de IA, cargas de archivo, recuperación, contabilidad concurrente y regresiones. No declarar implementada una protección hasta verificarla. No fusionar esta rama como protección completa.
 
+## Controles preparados en la rama (no desplegados)
+- Protección 2FA: limitador independiente por IP, validación del propósito del JWT temporal y formato de códigos.
+- Aislamiento: propiedad explícita en streaming/estado/cancelación y verificación del propietario/tenant del saldo.
+- Protección web opcional: HIGHLANDER_ORIGIN_GUARD=true y HIGHLANDER_ALLOWED_ORIGINS (lista de orígenes HTTPS exactos, incluir el origen administrativo real); HIGHLANDER_SECURITY_HEADERS=true activa nosniff y referrer-policy. Desactivados por defecto. Rechaza orígenes de navegador no autorizados en métodos no seguros de /api; permite solicitudes sin Origin para compatibilidad con clientes API. No equivale a una protección CSRF completa ni sustituye autenticación, CORS o WAF.
+- Evento de origen rechazado sin registrar contenido del usuario; se eliminó el log del cuerpo de cancelación. No hay alertas externas ni monitorización completa todavía.
+- 15 comprobaciones de la lógica web reproducidas en Node local; la suite Jest y pruebas de integración siguen pendientes. Probar Google OAuth, admin, PWA, streaming, PDF/fotos, clientes API y preflight antes de activar; no aplicar CSP/HSTS o cambios de DNS sin verificar compatibilidad y ruta de reversión.
+- No se ha instalado un firewall ni mitigación DDoS. Evaluar proveedor y verificar cobertura de todos los hostnames, incluido el de Railway; no cambiar DNS sin inventario de registros de correo y de dominio.
+
 ## Referencias públicas
 - https://openai.com/security-and-privacy/
 - https://openai.com/business-data/
