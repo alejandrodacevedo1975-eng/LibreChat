@@ -45,6 +45,7 @@ const { getAppConfig } = require('./services/Config');
 const staticCache = require('./utils/staticCache');
 const noIndex = require('./middleware/noIndex');
 const routes = require('./routes');
+const { createBrowserOriginGuard, securityHeaders } = require('./services/Highlander/browserGuard');
 
 const { PORT, HOST, ALLOW_SOCIAL_LOGIN, DISABLE_COMPRESSION, TRUST_PROXY } = process.env ?? {};
 
@@ -125,6 +126,16 @@ const startServer = async () => {
 
   /* Middleware */
   app.use(metricsMiddleware);
+  if (process.env.HIGHLANDER_SECURITY_HEADERS === 'true') {
+    app.use(securityHeaders);
+  }
+  if (process.env.HIGHLANDER_ORIGIN_GUARD === 'true') {
+    app.use('/api', createBrowserOriginGuard({
+      enabled: true,
+      origins: process.env.HIGHLANDER_ALLOWED_ORIGINS,
+      onDeny: () => logger.warn('[GUARD] browser_origin_denied'),
+    }));
+  }
   app.use(noIndex);
   app.use(express.json({ limit: '3mb' }));
   app.use(express.urlencoded({ extended: true, limit: '3mb' }));
