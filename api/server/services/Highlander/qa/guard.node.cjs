@@ -258,3 +258,24 @@ test('usage breakdown separates Groq, OpenRouter and unattributed model metadata
   assert.deepEqual(m.snapshot().providerUsage.map(p=>[p.provider,p.reportedInputTokens]),[['groq',3],['openrouter',5],['unknown',7]]);
   assert.equal(m.snapshot().actualCostMicroUsd,null);
 });
+
+const {readStudioReport,validateStudioReport}=require('../studioBridge');
+const studioReport={version:1,source:'studio_generation',scope:'generation_created_utc_day',dayUtc:'2026-12-06',generations:3,pending:1,completed:2,failed:0,refunded:0,netCreditsCharged:10,recordedQuoteUsd:0.75,actualCostUsd:null};
+test('STUDIO bridge fixed HTTPS origin, no redirects, sanitized aggregate',async()=>{
+  const env={HIGHLANDER_STUDIO_REPORT_ENABLED:'true',HIGHLANDER_STUDIO_REPORT_ORIGIN:'https://studio.example.test',HIGHLANDER_STUDIO_REPORT_TOKEN:'a'.repeat(64)};
+  const out=await readStudioReport({env,fetchImpl:async(url,opts)=>{
+    assert.equal(url,'https://studio.example.test/api/internal/studio-report');
+    assert.equal(opts.redirect,'error');assert.equal(opts.headers.Authorization,'Bearer '+'a'.repeat(64));
+    return {ok:true,json:async()=>({...studioReport,secret:'discard'})};
+  }});
+  assert.deepEqual(out,{state:'ok',value:studioReport});
+  assert.throws(()=>validateStudioReport({...studioReport,actualCostUsd:0}));
+  assert.throws(()=>validateStudioReport({...studioReport,pending:10}));
+});
+test('STUDIO bridge disabled or invalid settings never invoke upstream',async()=>{
+  for(const env of [{},{HIGHLANDER_STUDIO_REPORT_ENABLED:'true',HIGHLANDER_STUDIO_REPORT_ORIGIN:'http://example.test',HIGHLANDER_STUDIO_REPORT_TOKEN:'a'.repeat(64)}]){
+    let called=false;
+    assert.deepEqual(await readStudioReport({env,fetchImpl:async()=>{called=true;}}),{state:'unavailable'});
+    assert.equal(called,false);
+  }
+});
