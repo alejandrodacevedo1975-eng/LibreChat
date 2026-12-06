@@ -209,7 +209,7 @@ router.get('/chat/status/:conversationId', async (req, res) => {
 router.post('/chat/abort', async (req, res) => {
   logger.debug(`[AgentStream] ========== ABORT ENDPOINT HIT ==========`);
   logger.debug(`[AgentStream] Method: ${req.method}, Path: ${req.path}`);
-  logger.debug(`[AgentStream] Body:`, req.body);
+  // Do not log request bodies: they may include private or sensitive values.
 
   const { streamId, conversationId, abortKey } = req.body;
   const userId = req.user?.id;
