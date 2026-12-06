@@ -18,9 +18,12 @@ const chat = require('./chat');
 
 const { LIMIT_MESSAGE_IP, LIMIT_MESSAGE_USER } = process.env ?? {};
 
-const { canAccessGenerationJob } = require('~/server/services/Highlander/jobAccess');
-const { recordSecurityEvent } = require('~/server/services/Highlander/securityRuntime');
+/** Untenanted jobs (pre-multi-tenancy) remain accessible if the userId check passes. */
+function hasTenantMismatch(job, user) {
+  return job.metadata?.tenantId != null && job.metadata.tenantId !== user.tenantId;
+}
 
+const { recordSecurityEvent } = require('~/server/services/Highlander/securityRuntime');
 const router = express.Router();
 
 /**
@@ -67,7 +70,12 @@ router.get('/chat/stream/:streamId', async (req, res) => {
     });
   }
 
-  if (!canAccessGenerationJob(job, req.user)) {
+  if (job.metadata?.userId && job.metadata.userId !== req.user.id) {
+    recordSecurityEvent('generation_access_denied', req.method);
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+
+  if (hasTenantMismatch(job, req.user)) {
     recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
@@ -183,7 +191,12 @@ router.get('/chat/status/:conversationId', async (req, res) => {
     return res.json({ active: false });
   }
 
-  if (!canAccessGenerationJob(job, req.user)) {
+  if (job.metadata.userId !== req.user.id) {
+    recordSecurityEvent('generation_access_denied', req.method);
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+
+  if (hasTenantMismatch(job, req.user)) {
     recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
@@ -212,7 +225,7 @@ router.get('/chat/status/:conversationId', async (req, res) => {
 router.post('/chat/abort', async (req, res) => {
   logger.debug(`[AgentStream] ========== ABORT ENDPOINT HIT ==========`);
   logger.debug(`[AgentStream] Method: ${req.method}, Path: ${req.path}`);
-  // Do not log request bodies: they may include private or sensitive values.
+  // Never log request bodies.
 
   const { streamId, conversationId, abortKey } = req.body;
   const userId = req.user?.id;
@@ -242,9 +255,15 @@ router.post('/chat/abort', async (req, res) => {
   logger.debug(`[AgentStream] Computed jobStreamId: ${jobStreamId}`);
 
   if (job && jobStreamId) {
-    if (!canAccessGenerationJob(job, req.user)) {
+    if (job.metadata?.userId && job.metadata.userId !== userId) {
+      logger.warn(`[AgentStream] Unauthorized abort attempt for ${jobStreamId} by user ${userId}`);
       recordSecurityEvent('generation_access_denied', req.method);
-      return res.status(403).json({ error: 'Unauthorized' });
+    return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    if (hasTenantMismatch(job, req.user)) {
+      recordSecurityEvent('generation_access_denied', req.method);
+    return res.status(403).json({ error: 'Unauthorized' });
     }
 
     logger.debug(`[AgentStream] Job found, aborting: ${jobStreamId}`);
