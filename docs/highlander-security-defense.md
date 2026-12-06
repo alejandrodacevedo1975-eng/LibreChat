@@ -47,6 +47,12 @@ Pruebas de autorización, escalamiento de privilegios, aislamiento, rate limits,
 - .github/workflows/highlander-guard-qa.yml ejecuta el conjunto en GitHub Actions con permiso de lectura, sin conexión a producción. No se considera una puerta obligatoria de fusión hasta configurar protección de rama. Resultado CI pendiente de confirmar.
 - Cloudflare Free tiene 11 registros presentes según capturas del propietario; DNSSEC de Spaceship desactivado el 5 de diciembre de 2026 (hora Colombia). No cambiar servidores de nombres hasta verificar expiración del DS antiguo y revisar valores DNS completos, correo y reversión. No se modifica DNS desde esta rama.
 
+## Monitor y reportes (incremento siguiente)
+- HIGHLANDER_SECURITY_MONITOR=true habilita contadores por minuto locales al proceso y alertas de umbral en logs; se conectaron denegaciones de origen, acceso a generaciones y rate limit de 2FA. Por defecto está deshabilitado; no hay almacenamiento duradero, notificación externa ni agregación entre réplicas. Los contadores se reinician al cambiar de minuto o reiniciar el proceso.
+- GET /api/admin/highlander-guard requiere JWT, ACCESS_ADMIN y el ID explícito de un operador sin tenant en HIGHLANDER_SECURITY_OPERATOR_IDS. Respuesta no cacheable. No configurar IDs sin revisar identidad administrativa y ejecutar pruebas de autorización reales; no se conecta aún a una interfaz gráfica.
+- financeReport.js agrega montos liquidados y reservas pendientes por usuario, exclusivamente sobre registros de una misma organización, sin acceso a MongoDB. No es una factura ni prueba que los proveedores hayan sido conciliados. Falta conectar el ledger persistente, verificar precios y uso, y definir permisos y período del reporte antes de exponerlo.
+- QA ampliado a 25 casos unitarios sin dependencias. Confirmar resultado de CI por commit; todavía no cubre integración Express, autenticación real ni proveedores.
+
 ## Referencias públicas
 - https://openai.com/security-and-privacy/
 - https://openai.com/business-data/
