@@ -30,19 +30,24 @@ jest.mock('~/server/services/Highlander/securityRuntime', () => ({
 jest.mock('~/server/services/Highlander/usageRuntime', () => ({
   usageMonitor: { snapshot: jest.fn(() => ({ scope: 'process', durable: false, actualCostMicroUsd: null, rows: [] })) },
 }));
+jest.mock('~/server/services/Highlander/providerCostRuntime', () => ({
+  providerCostMonitor: { snapshot: jest.fn(() => ({ scope: 'process', durable: false, actualCostMicroUsd: null, reportedMicroUsd: null, rows: [] })) },
+}));
+const { providerCostMonitor } = require('~/server/services/Highlander/providerCostRuntime');
 const router = require('./highlanderGuard');
 const { monitor } = require('~/server/services/Highlander/securityRuntime');
 const { usageMonitor } = require('~/server/services/Highlander/usageRuntime');
 const app = express();
 app.use('/api/admin/highlander-guard', router);
 
-const keys = ['HIGHLANDER_SECURITY_OPERATOR_IDS', 'HIGHLANDER_SECURITY_MONITOR', 'HIGHLANDER_USAGE_MONITOR'];
+const keys = ['HIGHLANDER_SECURITY_OPERATOR_IDS', 'HIGHLANDER_SECURITY_MONITOR', 'HIGHLANDER_USAGE_MONITOR', 'HIGHLANDER_PROVIDER_COST_MONITOR'];
 const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.HIGHLANDER_SECURITY_OPERATOR_IDS = operatorId;
   process.env.HIGHLANDER_SECURITY_MONITOR = 'true';
   process.env.HIGHLANDER_USAGE_MONITOR = 'true';
+  process.env.HIGHLANDER_PROVIDER_COST_MONITOR = 'true';
 });
 afterEach(() => {
   for (const key of keys) {
@@ -57,11 +62,12 @@ function read(path, id, admin = true, tenant) {
   if (tenant) req = req.set('x-test-tenant', tenant);
   return req;
 }
-describe.each(['', '/usage'])('GUARD HTTP route %s', (path) => {
+describe.each(['', '/usage', '/provider-costs'])('GUARD HTTP route %s', (path) => {
   test('rejects unauthenticated requests', async () => {
     await read(path).expect(401).expect('Cache-Control', 'private, no-store');
     expect(monitor.snapshot).not.toHaveBeenCalled();
     expect(usageMonitor.snapshot).not.toHaveBeenCalled();
+    expect(providerCostMonitor.snapshot).not.toHaveBeenCalled();
   });
   test('rejects operator without administrative capability', async () => {
     await read(path, operatorId, false).expect(403);
@@ -79,9 +85,11 @@ describe.each(['', '/usage'])('GUARD HTTP route %s', (path) => {
   test('returns unavailable instead of fictional zero if disabled', async () => {
     process.env.HIGHLANDER_SECURITY_MONITOR = 'false';
     process.env.HIGHLANDER_USAGE_MONITOR = 'false';
+    process.env.HIGHLANDER_PROVIDER_COST_MONITOR = 'false';
     await read(path, operatorId).expect(404);
     expect(monitor.snapshot).not.toHaveBeenCalled();
     expect(usageMonitor.snapshot).not.toHaveBeenCalled();
+    expect(providerCostMonitor.snapshot).not.toHaveBeenCalled();
   });
   test('permits authorized read with no caching', async () => {
     const res = await read(path, operatorId).expect(200).expect('Cache-Control', 'private, no-store');
@@ -90,6 +98,9 @@ describe.each(['', '/usage'])('GUARD HTTP route %s', (path) => {
     if (path === '/usage') {
       expect(res.body.actualCostMicroUsd).toBeNull();
       expect(usageMonitor.snapshot).toHaveBeenCalledTimes(1);
+    } else if (path === '/provider-costs') {
+      expect(res.body.actualCostMicroUsd).toBeNull();
+      expect(providerCostMonitor.snapshot).toHaveBeenCalledTimes(1);
     } else {
       expect(monitor.snapshot).toHaveBeenCalledTimes(1);
     }
