@@ -1,7 +1,7 @@
 # HIGHLANDER GUARD — control financiero (fase 2, sin activar)
 
 ## Estado
-Producción mantiene los límites nativos: 15 solicitudes por usuario/minuto y 2 simultáneas configuradas en Railway. Esta rama contiene únicamente reglas contables puras y pruebas. No añade llamadas a modelos, no toca el frontend ni cambia MongoDB, claves o planes.
+Producción mantiene los límites nativos: 15 solicitudes por usuario/minuto y 2 simultáneas configuradas en Railway. Esta rama contiene reglas contables, un libro de reservas y liquidaciones, un adaptador transaccional MongoDB opt-in y pruebas. No añade llamadas a modelos, no toca el frontend ni cambia MongoDB, claves o planes.
 
 ## Contabilidad
 - Unidad interna: micro-USD entero (1 USD = 1.000.000 micro-USD).
@@ -10,7 +10,7 @@ Producción mantiene los límites nativos: 15 solicitudes por usuario/minuto y 2
 - Incluir entrada/salida, contexto, razonamiento, caché, herramientas, títulos, reintentos y cargos fijos de imágenes/video cuando correspondan. Los ejemplos de las pruebas son sintéticos, no tarifas comerciales.
 
 ## Integración pendiente
-1. Crear un almacén de reservas persistente y aislado del esquema actual. Requiere autorización de infraestructura antes de elegirlo. No usar un Map en memoria como límite monetario.
+1. El adaptador financeLedger.js está implementado, pero no conectado. Inyectar una base de datos dedicada y un MongoClient autorizado, provisionar las dos colecciones en un replica set de pruebas y comprobar transacciones reales, duplicados concurrentes, fallos y reinicios. No usar la base de producción ni un Map en memoria como límite monetario. Ante conflictos de escritura no recuperables, no invocar el proveedor.
 2. Autenticar usuario/tenant y determinar el modelo final en servidor. Reservar atómicamente el costo máximo para los cuatro límites (usuario diario/mensual y plataforma diario/mensual), antes de cada llamada, usando ID único e idempotencia. No confiar en cantidades enviadas por el cliente.
 3. Aplicar límites de salida y recursión que hagan válida la reserva. Si no hay tarifa/cota o el almacén falla, rechazar nuevas operaciones sujetas a GUARD cuando se active.
 4. Integrar todos los puntos facturables: cliente de agentes, títulos, memoria, herramientas, editor directo de imágenes (imageEditing.js), API externas y reintentos. Auditar rutas de API que no pasan por limitadores de chat.
@@ -20,6 +20,8 @@ Producción mantiene los límites nativos: 15 solicitudes por usuario/minuto y 2
 8. Pruebas en entorno separado: concurrencia, duplicados, reinicios, abortos, recargas, cambios de día/mes, falta de uso, sobrecostos, aislamiento entre cuentas y regresiones de login, fotos, PDF y streaming.
 
 ## Pruebas
-Desde api: npm test -- --runInBand server/services/Highlander/guardFinance.spec.js
+Desde api: npm test -- --runInBand server/services/Highlander/guardFinance.spec.js server/services/Highlander/financeLedger.spec.js
 
-No habilitar saldo nativo en producción ni aplicar cambios de esquema hasta revisar impacto sobre usuarios existentes. No desplegar esta rama como control monetario funcional: las reglas puras no garantizan atomicidad ni cubren llamadas a proveedores por sí solas.
+Las siete pruebas del libro contable se ejecutaron con un doble transaccional en memoria y un ejecutor JavaScript ligero; no equivalen a una ejecución Jest/CI ni verifican MongoDB. Las reservas pendientes conservan el período UTC original. Un identificador de evidencia no demuestra por sí mismo que la factura sea válida: el conciliador deberá verificarla con el proveedor. Todavía no hay registro de ventas, recargas, ingresos, margen ni panel.
+
+No habilitar saldo nativo en producción ni aplicar cambios de esquema hasta revisar impacto sobre usuarios existentes. No desplegar esta rama como control monetario funcional: el adaptador requiere pruebas reales y ninguna ruta de proveedores está integrada todavía.
