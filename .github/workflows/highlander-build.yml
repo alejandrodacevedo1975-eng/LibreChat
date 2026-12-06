@@ -9,6 +9,7 @@ on:
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'
       - 'api/server/services/Highlander/**'
+      - 'api/server/routes/admin/highlanderGuard*'
       - 'api/server/services/Endpoints/agents/build.js'
       - 'api/server/services/Endpoints/agents/initialize.js'
       - 'api/app/clients/tools/structured/GeminiImageGen.js'
@@ -34,6 +35,8 @@ jobs:
       - run: node --test api/server/services/Highlander/imageEditing.test.cjs
       - run: npm ci --no-audit --no-fund
       - run: npm run frontend
+      - name: Test GUARD HTTP route authorization
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/highlanderGuard.spec.js
       - name: Test HIGHLANDER attachment menu
         run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
       - name: Test native installation button
