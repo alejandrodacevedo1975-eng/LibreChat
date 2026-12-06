@@ -130,3 +130,40 @@ test('finance report fails closed for cross-tenant, duplicate or invalid monetar
   assert.throws(()=>summarizeUserCosts({tenant:'t',operations:[ops[0],ops[0]]}),/invalid_report_record/);
   assert.throws(()=>summarizeUserCosts({tenant:'t',operations:[{...ops[0],actual:-1}]}),/invalid_report_amount/);
 });
+
+const { createUsageMonitor } = require('../usageMonitor');
+const ua='0123456789abcdef01234567', ub='abcdef0123456789abcdef01';
+test('usage monitor counts each collected entry and does not claim actual cost', () => {
+  const m=createUsageMonitor({now:()=>0});
+  assert.equal(m.observe({user:ua,context:'message',usage:[{input_tokens:20,output_tokens:5,prompt:'private'},{input_tokens:30,output_tokens:10}]}),true);
+  m.observe({user:ua,context:'title',usage:[{input_tokens:5,output_tokens:2}]});
+  const s=m.snapshot();
+  assert.equal(s.actualCostMicroUsd,null);
+  assert.equal(s.coverage,'partial_unreconciled');
+  assert.deepEqual(s.rows,[{user:ua,reportedInputTokens:55,reportedOutputTokens:17,usageEntries:3,observations:2,missingEntries:0}]);
+});
+test('usage monitor keeps different authenticated users separate and caps storage', () => {
+  const m=createUsageMonitor({now:()=>0,maxUsers:1});
+  m.observe({user:ua,context:'message',usage:[]});
+  assert.equal(m.observe({user:ub,context:'message',usage:[]}),false);
+  assert.equal(m.snapshot().rows.length,1);
+  assert.equal(m.snapshot().droppedObservations,1);
+});
+test('missing or invalid usage is not treated as zero cost', () => {
+  const m=createUsageMonitor({now:()=>0});
+  m.observe({user:ua,context:'message',usage:[{input_tokens:-1,output_tokens:3},null,{}]});
+  assert.equal(m.snapshot().missingEntries,3);
+  assert.equal(m.snapshot().rows[0].usageEntries,0);
+  assert.equal(m.snapshot().actualCostMicroUsd,null);
+  assert.equal(m.observe({user:'invalid',context:'message',usage:[]}),false);
+});
+test('usage observations rotate at UTC midnight and snapshots cannot mutate stored counts', () => {
+  let now=0;
+  const m=createUsageMonitor({now:()=>now});
+  m.observe({user:ua,context:'message',usage:[{input_tokens:2,output_tokens:3}]});
+  m.snapshot().rows[0].reportedInputTokens=999;
+  assert.equal(m.snapshot().rows[0].reportedInputTokens,2);
+  now=86400000;
+  assert.equal(m.snapshot().rows.length,0);
+  assert.equal(m.snapshot().dayUtc,'1970-01-02');
+});
