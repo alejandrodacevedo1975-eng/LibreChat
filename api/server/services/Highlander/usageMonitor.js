@@ -8,6 +8,7 @@ function createUsageMonitor({ now = Date.now, maxUsers = 1000 } = {}) {
   if (!Number.isSafeInteger(maxUsers) || maxUsers < 1 || maxUsers > 10000) throw Error('invalid_capacity');
   let day;
   let rows = new Map();
+  let providers = new Map();
   let dropped = 0;
   let missing = 0;
   const valid = n => Number.isSafeInteger(n) && n >= 0;
@@ -17,6 +18,7 @@ function createUsageMonitor({ now = Date.now, maxUsers = 1000 } = {}) {
     if(current !== day) {
       day=current;
       rows=new Map();
+      providers=new Map();
       dropped=0;
       missing=0;
     }
@@ -45,6 +47,17 @@ function createUsageMonitor({ now = Date.now, maxUsers = 1000 } = {}) {
       row.reportedInputTokens=safeAdd(row.reportedInputTokens,entry.input_tokens);
       row.reportedOutputTokens=safeAdd(row.reportedOutputTokens,entry.output_tokens);
       row.usageEntries=safeAdd(row.usageEntries,1);
+      // Provider tags originate in ModelEndHandler, not client inputs.
+      const provider = entry.provider === 'groq' ? 'groq' :
+        ['HIGHLANDER','openrouter'].includes(entry.provider) ? 'openrouter' : 'unknown';
+      const model = typeof entry.model === 'string' && /^[a-zA-Z0-9_./:@-]{1,200}$/.test(entry.model) ? entry.model : 'unknown';
+      const key = JSON.stringify([provider,model]);
+      if (!providers.has(key) && providers.size >= 256) continue;
+      const p = providers.get(key) || {provider,model,reportedInputTokens:0,reportedOutputTokens:0,usageEntries:0};
+      p.reportedInputTokens=safeAdd(p.reportedInputTokens,entry.input_tokens);
+      p.reportedOutputTokens=safeAdd(p.reportedOutputTokens,entry.output_tokens);
+      p.usageEntries=safeAdd(p.usageEntries,1);
+      providers.set(key,p);
     }
     return true;
   }
@@ -52,6 +65,7 @@ function createUsageMonitor({ now = Date.now, maxUsers = 1000 } = {}) {
     rotate();
     return { scope:'process', durable:false, dayUtc:day, missingEntries:missing,
       droppedObservations:dropped, coverage:'partial_unreconciled', actualCostMicroUsd:null,
+      providerUsage:[...providers.values()].map(p=>({...p})),
       rows:[...rows.values()].map(r=>({...r})).sort((a,b)=>b.reportedInputTokens-a.reportedInputTokens) };
   }
   return {observe,snapshot};
