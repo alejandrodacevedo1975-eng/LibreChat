@@ -41,6 +41,12 @@ Pruebas de autorización, escalamiento de privilegios, aislamiento, rate limits,
 - 15 comprobaciones de la lógica web reproducidas en Node local; la suite Jest y pruebas de integración siguen pendientes. Probar Google OAuth, admin, PWA, streaming, PDF/fotos, clientes API y preflight antes de activar; no aplicar CSP/HSTS o cambios de DNS sin verificar compatibilidad y ruta de reversión.
 - No se ha instalado un firewall ni mitigación DDoS. Evaluar proveedor y verificar cobertura de todos los hostnames, incluido el de Railway; no cambiar DNS sin inventario de registros de correo y de dominio.
 
+## QA automatizado y alertas (fase inicial)
+- securityEvents.js define eventos mínimos permitidos y clasificación por umbrales; no almacena IP, identidad, mensajes ni credenciales. Todavía no tiene almacenamiento, agregación temporal ni envío de alertas.
+- qa/guard.node.cjs comprueba reglas web, propiedad de generaciones, presupuesto, conciliación y privacidad sin dependencias ni secretos.
+- .github/workflows/highlander-guard-qa.yml ejecuta el conjunto en GitHub Actions con permiso de lectura, sin conexión a producción. No se considera una puerta obligatoria de fusión hasta configurar protección de rama. Resultado CI pendiente de confirmar.
+- Cloudflare Free tiene 11 registros presentes según capturas del propietario; DNSSEC de Spaceship desactivado el 5 de diciembre de 2026 (hora Colombia). No cambiar servidores de nombres hasta verificar expiración del DS antiguo y revisar valores DNS completos, correo y reversión. No se modifica DNS desde esta rama.
+
 ## Referencias públicas
 - https://openai.com/security-and-privacy/
 - https://openai.com/business-data/
