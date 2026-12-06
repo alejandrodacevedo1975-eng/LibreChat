@@ -106,3 +106,21 @@ describe.each(['', '/usage', '/provider-costs'])('GUARD HTTP route %s', (path) =
     }
   });
 });
+
+describe('STUDIO bridge requires an authenticated authorized operator', () => {
+  test('rejects anonymous, ordinary admin and tenant operator', async () => {
+    await read('/studio').expect(401);
+    await read('/studio', outsiderId).expect(403);
+    await read('/studio', operatorId, true, 'tenant-a').expect(403);
+  });
+  test('returns unavailable rather than zero when bridge is disabled', async () => {
+    const original = process.env.HIGHLANDER_STUDIO_REPORT_ENABLED;
+    try {
+      process.env.HIGHLANDER_STUDIO_REPORT_ENABLED = 'false';
+      await read('/studio', operatorId).expect(503).expect('Cache-Control', 'private, no-store');
+    } finally {
+      if (original === undefined) delete process.env.HIGHLANDER_STUDIO_REPORT_ENABLED;
+      else process.env.HIGHLANDER_STUDIO_REPORT_ENABLED = original;
+    }
+  });
+});
