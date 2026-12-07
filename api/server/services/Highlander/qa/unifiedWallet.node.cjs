@@ -28,15 +28,16 @@ function fixture() {
   }};
   const now = 1000000;
   const wallet = createUnifiedWallet({store,now:()=>now});
-  const proof = (product,user) => ({product,user,verified:true,expiresAt:now+60000});
-  const link = (account='a',ai='ai1',studio='st1') => wallet.link({account,aiProof:proof('ai',ai),studioProof:proof('studio',studio),consent:true});
+  const proof = (product,user,account='a',challenge='link-a') => ({product,user,account,challenge,proofId:product+':'+user+':'+account,verified:true,expiresAt:now+60000});
+  const link = (account='a',ai='ai1',studio='st1') => wallet.link({account,challenge:'link-'+account,aiProof:proof('ai',ai,account,'link-'+account),studioProof:proof('studio',studio,account,'link-'+account),consent:true});
   const allocate = (amount=100) => wallet.allocate({account:'a',source:'approved_grant',reference:'grant1',amount,approved:true});
   return {wallet,link,allocate,proof,balance:a=>state.wallets.get(a)};
 }
 test('requires proof of both accounts and consent; preserves legacy balances',async()=>{
   const f=fixture();
-  await assert.rejects(f.wallet.link({account:'a',aiProof:f.proof('ai','ai1'),studioProof:{...f.proof('studio','st1'),verified:false},consent:true}),/identity_proof/);
-  await assert.rejects(f.wallet.link({account:'a',aiProof:f.proof('ai','ai1'),studioProof:f.proof('studio','st1'),consent:false}),/consent/);
+  await assert.rejects(f.wallet.link({account:'a',challenge:'link-a',aiProof:f.proof('ai','ai1'),studioProof:{...f.proof('studio','st1'),verified:false},consent:true}),/identity_proof/);
+  await assert.rejects(f.wallet.link({account:'a',challenge:'link-a',aiProof:f.proof('ai','ai1'),studioProof:f.proof('studio','st1'),consent:false}),/consent/);
+  await assert.rejects(f.wallet.link({account:'a',challenge:'link-a',aiProof:f.proof('ai','ai1'),studioProof:f.proof('studio','st1','b','link-b'),consent:true}),/identity_proof/);
   await f.link();
   assert.deepEqual(f.balance('a'),{available:0,reserved:0});
   assert.equal((await f.link()).duplicate,true);
