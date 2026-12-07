@@ -1,4 +1,6 @@
 import { memo, useMemo } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Clapperboard } from 'lucide-react';
 import { useRecoilValue } from 'recoil';
 import { useMediaQuery } from '@librechat/client';
 import { getConfigDefaults, PermissionTypes, Permissions } from 'librechat-data-provider';
@@ -19,6 +21,7 @@ const defaultInterface = getConfigDefaults().interface;
 function Header() {
   const { data: startupConfig } = useGetStartupConfig();
   const navVisible = useRecoilValue(store.sidebarExpanded);
+  const location = useLocation();
 
   const interfaceConfig = useMemo(
     () => startupConfig?.interface ?? defaultInterface,
@@ -55,6 +58,12 @@ function Header() {
         <div className="flex min-w-0 items-center gap-1">
           <OpenSidebar className="shrink-0 md:hidden" />
           {!(navVisible && isSmallScreen) && <ModelSelector startupConfig={startupConfig} />}
+          {!(navVisible && isSmallScreen) && (
+            <Link to="/studio" state={{ returnTo: location.pathname }} aria-label="HIGHLANDER STUDIO" title="HIGHLANDER STUDIO" className="flex h-9 shrink-0 items-center gap-1 rounded-xl px-2 text-xs hover:bg-surface-hover">
+              <Clapperboard className="h-4 w-4" aria-hidden="true" />
+              <span>Studio</span>
+            </Link>
+          )}
         </div>
         {!(navVisible && isSmallScreen) && (
           <HighlanderHeaderActions
