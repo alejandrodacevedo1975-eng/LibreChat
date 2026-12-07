@@ -10,6 +10,7 @@ on:
       - 'api/server/services/Highlander/walletIdentityProof.js'
       - 'api/server/services/Highlander/walletLinkFlow.js'
       - 'api/server/services/Highlander/creativeRequest.js'
+      - 'api/server/services/Highlander/commercialBudget.js'
       - 'api/server/services/Highlander/qa/*.cjs'
       - '.github/workflows/highlander-wallet-qa.yml'
 permissions:
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test api/server/services/Highlander/qa/unifiedWallet.node.cjs api/server/services/Highlander/qa/walletIdentityProof.node.cjs api/server/services/Highlander/qa/walletLinkFlow.node.cjs api/server/services/Highlander/qa/creativeRequest.node.cjs
+      - run: node --test api/server/services/Highlander/qa/unifiedWallet.node.cjs api/server/services/Highlander/qa/walletIdentityProof.node.cjs api/server/services/Highlander/qa/walletLinkFlow.node.cjs api/server/services/Highlander/qa/creativeRequest.node.cjs api/server/services/Highlander/qa/commercialBudget.node.cjs
       - name: Start isolated local replica set
         run: |
           docker run -d --name walletqa -p 127.0.0.1:27017:27017 mongo:7.0 --replSet walletqa --bind_ip_all
