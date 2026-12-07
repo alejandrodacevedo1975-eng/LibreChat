@@ -4,7 +4,7 @@
 FROM node:20-alpine AS node
 
 RUN apk upgrade --no-cache
-RUN apk add --no-cache jemalloc
+RUN apk add --no-cache jemalloc su-exec
 RUN apk add --no-cache python3 py3-pip uv
 
 # Set environment variable to use jemalloc
@@ -77,6 +77,10 @@ ENV BUILD_DATE=${BUILD_DATE}
 # Node API setup
 EXPOSE 3080
 ENV HOST=0.0.0.0
+USER root
+COPY --chown=root:root scripts/highlander-storage-start.sh /usr/local/bin/highlander-storage-start
+RUN chmod 0755 /usr/local/bin/highlander-storage-start
+ENTRYPOINT ["/usr/local/bin/highlander-storage-start"]
 CMD ["npm", "run", "backend"]
 
 # Optional: for client with nginx routing

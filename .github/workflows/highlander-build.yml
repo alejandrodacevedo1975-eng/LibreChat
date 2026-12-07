@@ -5,6 +5,7 @@ on:
     paths:
       - '.dockerignore'
       - 'Dockerfile'
+      - 'scripts/highlander-storage-start.sh'
       - '.github/workflows/highlander-build.yml'
       - '.github/workflows/highlander-guard-qa.yml'
       - 'api/server/routes/agents/index.js'
@@ -36,6 +37,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test persistent attachment startup across containers
+        run: |
+          set -eu
+          volume="highlander-storage-${GITHUB_RUN_ID}"
+          docker volume create "$volume"
+          trap 'docker volume rm "$volume" >/dev/null 2>&1 || true' EXIT
+          for phase in write read; do
+            docker run --rm -e RAILWAY_VOLUME_MOUNT_PATH=/data -e PHASE="$phase" \
+              -v "$volume:/data" \
+              -v "$PWD/scripts/highlander-storage-start.sh:/storage-start.sh:ro" \
+              node:20-alpine sh -ec '
+                apk add --no-cache su-exec >/dev/null
+                mkdir -p /app/client/public/images /app/uploads
+                chown -R node:node /app
+                exec sh /storage-start.sh sh -ec '"'"'
+                  test "$(id -u)" = 1000
+                  test "$(readlink /app/client/public/images)" = /data/images
+                  test "$(readlink /app/uploads)" = /data/uploads
+                  if [ "$PHASE" = write ]; then
+                    echo image > /app/client/public/images/test
+                    echo document > /app/uploads/test
+                  else
+                    test "$(cat /app/client/public/images/test)" = image
+                    test "$(cat /app/uploads/test)" = document
+                  fi
+                '"'"'
+              '
+          done
       - run: node --test api/server/services/Highlander/imageEditing.test.cjs
       - run: npm ci --no-audit --no-fund
       - run: npm run frontend
