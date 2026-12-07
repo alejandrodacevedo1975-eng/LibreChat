@@ -23,6 +23,8 @@ const {
   needsOwnedHistory,
 } = require('~/server/services/Highlander/coreRouter');
 
+const {isDemoImageRequest}=require('~/server/services/Highlander/demoImage');
+
 const buildFunction = {
   [EModelEndpoint.agents]: agents.buildOptions,
   [EModelEndpoint.assistants]: assistants.buildOptions,
@@ -47,7 +49,9 @@ async function buildEndpointOption(req, res, next) {
         logger.warn('[HIGHLANDER CORE] History unavailable; retaining existing route');
       }
     }
-    const route = chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory);
+    const visual = req.config?.modelSpecs?.list?.find(item => item.name === 'highlander-general')?.preset;
+    const demo = isDemoImageRequest(req) && req.body.spec === 'highlander-fast' && req.body.endpoint === 'groq' && visual?.endpoint === 'HIGHLANDER' && visual?.model === 'openrouter/free';
+    const route = demo ? {spec:'highlander-general',endpoint:'HIGHLANDER',model:'openrouter/free'} : chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory);
     if (route) {
       Object.assign(req.body, route);
     }

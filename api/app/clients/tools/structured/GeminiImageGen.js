@@ -18,10 +18,12 @@ const {
   EDITOR_MODEL,
   MAX_IMAGE_BYTES,
   hasImageEditing,
+  hasDemoImage,
   requestImageEdit,
 } = require('~/server/services/Highlander/imageEditing');
 
 const completedHighlanderEdits = new WeakSet();
+const {generateDemoImage}=require('~/server/services/Highlander/demoImage');
 
 /**
  * Configure proxy support for Google APIs
@@ -355,6 +357,19 @@ function createGeminiImageTool(fields = {}) {
           return errorResult(
             'Solo se permite un intento de edición por mensaje. No vuelvas a llamar al editor.',
           );
+        }
+        if (hasDemoImage(req)) {
+          if (image_ids?.length) return errorResult('La prueba de creación no admite imágenes de referencia.');
+          completedHighlanderEdits.add(req);
+          try {
+            const {data,usage,model}=await generateDemoImage({req,prompt,signal:runnableConfig?.signal});
+            const buffer=await sharp(Buffer.from(data,'base64'),{limitInputPixels:16_000_000}).png().toBuffer();
+            const fileId=v4();
+            await recordTokenUsage({usageMetadata:usage,req,userId,conversationId:runnableConfig?.configurable?.thread_id,messageId:runnableConfig?.configurable?.run_id,model});
+            return [[{type:ContentTypes.TEXT,text:'Imagen generada por HIGHLANDER. generated_image_id: "'+fileId+'"'}],{content:[{type:ContentTypes.IMAGE_URL,image_url:{url:'data:image/png;base64,'+buffer.toString('base64')}}],file_ids:[fileId]}];
+          } catch(error) {
+            return errorResult(error.message==='demo_limit'?'Se agotaron los intentos de demostración.':'No pude generar la imagen. Revisa el saldo o la disponibilidad de la prueba. No se hará un reintento automático.');
+          }
         }
         // Use only a photo validated and attached to this run, never an arbitrary URL or ID.
         const selected = image_ids?.[0]

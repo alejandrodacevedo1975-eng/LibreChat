@@ -273,7 +273,7 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
   const loadTools = createToolLoader(signal, streamId, true);
   /** @type {Array<MongoFile>} */
   const requestFiles = req.body.files ?? [];
-  if (hasImageEditing(req)) {
+  if (hasImageEditing(req) && requestFiles.length > 0) {
     const requestedIds = new Set(requestFiles.map((file) => file?.file_id));
     if ([...requestedIds].some((id) => typeof id !== 'string' || id.length === 0)) {
       throw new Error('No se pudo identificar un archivo adjunto.');

@@ -9,6 +9,10 @@ if [ "${RAILWAY_VOLUME_MOUNT_PATH:-}" = "/data" ]; then
     exit 1
   fi
   chmod 0711 /data
+  if [ -L /data/highlander-demo-budget ]; then exit 1; fi
+  mkdir -p /data/highlander-demo-budget
+  chown node:node /data/highlander-demo-budget
+  chmod 0700 /data/highlander-demo-budget
   for name in images uploads; do
     target="/data/$name"
     if [ -L "$target" ]; then
