@@ -15,31 +15,31 @@ const plans = [
     id: 'free',
     name: 'Gratis',
     prices: { CO: 0, MX: 0, ES: 0 },
-    features: ['Chat con IA', 'Análisis de fotografías y PDF', 'Historias y guiones en texto', 'Creación de imágenes con cupo promocional sujeto a disponibilidad', 'Uso limitado', 'Publicidad prevista'],
+    features: ["Chat y preguntas de conocimiento general", "Redacción, traducción y resúmenes", "Estudio, matemáticas y explicaciones paso a paso", "Programación: escribir y explicar código", "Análisis de fotografías y PDF", "Historias y guiones en texto", "Imágenes con cupo promocional sujeto a disponibilidad", "Uso limitado y publicidad prevista"],
   },
   {
     id: 'basic',
     name: 'Básico',
     prices: { CO: 19900, MX: 109, ES: 5.99 },
-    features: ['Mayor capacidad de chat', 'Análisis de documentos', 'Creación y edición de imágenes', 'Videos cortos con créditos', 'Sin publicidad'],
+    features: ["Todo lo previsto en Gratis", "Mayor capacidad de chat y razonamiento", "Programación, depuración y aprendizaje de lenguajes", "Redacción profesional y análisis de documentos", "Planificación personal y productividad", "Creación y edición de imágenes", "Videos cortos con créditos", "Sin publicidad"],
   },
   {
     id: 'plus',
     name: 'Plus',
     prices: { CO: 49900, MX: 249, ES: 12.99 },
-    features: ['Modelos avanzados', 'Imágenes y documentos PDF, Word y Excel', 'Investigación y memoria', 'Imágenes y videos de mayor calidad', 'Historias audiovisuales de varias escenas con créditos', 'Creación de páginas web con créditos', 'Descarga de código y proyectos', 'Sin publicidad'],
+    features: ["Todo lo previsto en Básico", "Modelos avanzados y razonamiento complejo", "Investigación web con fuentes y memoria", "Análisis de datos, tablas y gráficos", "Creación de documentos PDF, Word y Excel y presentaciones", "Programación avanzada, SQL, APIs y revisión de código", "Imágenes y videos de mayor calidad", "Historias audiovisuales de varias escenas con créditos", "Creación de páginas web con créditos", "Descarga de código y proyectos"],
   },
   {
     id: 'pro',
     name: 'Pro',
     prices: { CO: 99900, MX: 549, ES: 29.99 },
-    features: ['Todo lo previsto en Plus', 'Películas, cortometrajes y novelas audiovisuales por escenas', 'Voces, música y edición de video con créditos', 'Agente autónomo Builder', 'Tiendas y aplicaciones web', 'Integración con GitHub, Vercel y bases de datos', 'Ejecución de código, auditoría y automatización', 'Más créditos y prioridad'],
+    features: ["Todo lo previsto en Plus", "Investigación profunda e informes extensos", "Ingeniería de software, pruebas, depuración y ejecución aislada de código", "Agentes de trabajo y automatización de tareas", "Análisis avanzado de datos y archivos", "Integraciones con GitHub, Vercel y bases de datos", "Películas, cortometrajes y novelas audiovisuales por escenas", "Voces, música y edición de video con créditos", "Builder: tiendas y aplicaciones web", "Más créditos y prioridad"],
   },
   {
     id: 'business',
     name: 'Business',
     prices: { CO: 199900, MX: 1099, ES: 59.99 },
-    features: ['Todo lo previsto en Pro', 'Producción audiovisual y campañas comerciales', 'Mayor capacidad de imágenes, videos y proyectos por capítulos', 'Más capacidad y proyectos simultáneos', 'Sistemas empresariales, CRM e inventarios', 'Bots e integraciones comerciales', 'Equipos, informes y soporte prioritario', 'Mayor presupuesto de créditos'],
+    features: ["Todo lo previsto en Pro", "Equipos, espacios de trabajo y permisos", "Asistentes especializados y procesos empresariales", "Investigación de mercado y análisis financiero de datos", "Informes y automatizaciones de productividad", "Sistemas empresariales, CRM e inventarios", "Integraciones comerciales y bots", "Producción audiovisual y campañas comerciales", "Mayor capacidad de proyectos simultáneos", "Mayor presupuesto de créditos y soporte prioritario"],
   },
 ] as const;
 
@@ -60,7 +60,7 @@ export function HighlanderPlanCatalog() {
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-border-light bg-surface-secondary p-3 text-sm text-text-secondary">
-        Vista previa de lanzamiento. Los planes, prestaciones y límites todavía no están activados.
+        Una inteligencia artificial para aprender, investigar, programar, trabajar y crear. Vista previa de lanzamiento: los planes, prestaciones y límites todavía no están activados.
         No se realizan cobros.
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +115,7 @@ export function HighlanderPlanCatalog() {
       </div>
       <p className="text-xs text-text-secondary">
         Precios propuestos de lanzamiento. El país seleccionado solo cambia la visualización;
-        no asigna un plan ni cambia la cuenta. Las creaciones se solicitarán desde el mismo chat. Los créditos, la duración disponible y la calidad dependen del plan y del modelo; los cupos exactos se definirán después de verificar los costos. No incluye generación ilimitada.
+        no asigna un plan ni cambia la cuenta. Todas las funciones se solicitarán desde el mismo chat. La programación asistida no implica ejecución o publicación automática de código; las herramientas avanzadas requieren integración y pruebas. Los créditos, la duración disponible y la calidad dependen del plan y del modelo; los cupos exactos se definirán después de verificar los costos. No incluye generación ilimitada.
       </p>
     </div>
   );
