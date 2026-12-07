@@ -11,6 +11,8 @@ on:
       - 'client/src/components/Chat/Input/Files/**'
       - 'librechat.yaml'
       - 'api/server/services/Highlander/**'
+      - 'api/server/services/Files/Local/images.js'
+      - 'api/server/services/Files/Local/__tests__/images-missing.spec.js'
       - 'api/server/routes/admin/highlanderGuard*'
       - 'api/server/services/Endpoints/agents/build.js'
       - 'api/server/services/Endpoints/agents/initialize.js'
@@ -55,6 +57,8 @@ jobs:
           node --test server/services/Highlander/qa/finance.mongo.cjs
       - name: Test GUARD HTTP route authorization
         run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/highlanderGuard.spec.js
+      - name: Test missing local image handling
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/services/Files/Local/__tests__/images-missing.spec.js
       - name: Test HIGHLANDER attachment menu
         run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
       - name: Test native installation button

@@ -74,6 +74,14 @@ function encodeImage(imagePath) {
   return new Promise((resolve, reject) => {
     fs.readFile(imagePath, (err, data) => {
       if (err) {
+        if (err.code === 'ENOENT') {
+          // A previous deployment may have discarded this local attachment.
+          // Do not expose internal file paths or pretend the image was read.
+          const unavailable = new Error('Una imagen de esta conversación ya no está disponible. Vuelve a adjuntarla en un chat nuevo.');
+          unavailable.code = 'ENOENT';
+          reject(unavailable);
+          return;
+        }
         reject(err);
       } else {
         resolve(data.toString('base64'));
