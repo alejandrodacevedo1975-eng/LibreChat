@@ -135,6 +135,7 @@ test('the chat tool uses the attached file and returns an image artifact once pe
     },
     '~/models': {},
     '~/server/services/Highlander/demoImage': require('./demoImage'),
+    '~/server/services/Highlander/demoVideo': require('./demoVideo'),
     '~/server/services/Highlander/imageEditing': {
       ...require('./imageEditing'),
       requestImageEdit: editor,

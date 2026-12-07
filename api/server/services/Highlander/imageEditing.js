@@ -18,9 +18,10 @@ const MAX_BASE64 = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
 const BASE64_DATA = /^[A-Za-z0-9+/]+={0,2}$/;
 const editRequests = new WeakSet();
 const {admit:admitDemoImage,hasDemoImage}=require('./demoImage');
+const {admit:admitDemoVideo,hasDemoVideo}=require('./demoVideo');
 
 function configureImageEditing(req, endpoint, spec, appConfig = req.config, env = process.env) {
-  if (endpoint === 'HIGHLANDER' && spec === 'highlander-general' && appConfig?.modelSpecs?.list?.some(item => item.name === spec && item.preset?.endpoint === endpoint) && admitDemoImage(req, env)) {
+  if (endpoint === 'HIGHLANDER' && spec === 'highlander-general' && appConfig?.modelSpecs?.list?.some(item => item.name === spec && item.preset?.endpoint === endpoint) && (admitDemoImage(req, env) || admitDemoVideo(req, env))) {
     editRequests.add(req);
     return true;
   }
@@ -107,6 +108,7 @@ module.exports = {
   configureImageEditing,
   hasImageEditing,
   hasDemoImage,
+  hasDemoVideo,
   editorInstructions,
   requestImageEdit,
 };

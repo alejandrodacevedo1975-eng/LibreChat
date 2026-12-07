@@ -19,11 +19,13 @@ const {
   MAX_IMAGE_BYTES,
   hasImageEditing,
   hasDemoImage,
+  hasDemoVideo,
   requestImageEdit,
 } = require('~/server/services/Highlander/imageEditing');
 
 const completedHighlanderEdits = new WeakSet();
 const {generateDemoImage}=require('~/server/services/Highlander/demoImage');
+const {submitDemoVideo}=require('~/server/services/Highlander/demoVideo');
 
 /**
  * Configure proxy support for Google APIs
@@ -357,6 +359,16 @@ function createGeminiImageTool(fields = {}) {
           return errorResult(
             'Solo se permite un intento de edición por mensaje. No vuelvas a llamar al editor.',
           );
+        }
+        if (hasDemoVideo(req)) {
+          if (image_ids?.length) return errorResult('Esta prueba admite video desde texto.');
+          completedHighlanderEdits.add(req);
+          try {
+            const {href}=await submitDemoVideo({req,prompt,signal:runnableConfig?.signal});
+            return errorResult('Solicitud de video aceptada. Devuelve este enlace exacto al usuario: [Consultar y reproducir video]('+href+'). No afirmes que terminó.');
+          } catch(error) {
+            return errorResult(error.message==='demo_limit'?'Se agotaron los intentos de video de la demostración.':'No se pudo confirmar la solicitud de video. No hagas un reintento automático.');
+          }
         }
         if (hasDemoImage(req)) {
           if (image_ids?.length) return errorResult('La prueba de creación no admite imágenes de referencia.');

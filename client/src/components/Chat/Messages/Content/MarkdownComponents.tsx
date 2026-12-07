@@ -1,4 +1,5 @@
-import React, { memo, useMemo, useRef, useEffect } from 'react';
+import React, { memo, useMemo, useRef, useEffect, useState, useContext } from 'react';
+import { AuthContext } from '~/hooks/AuthContext';
 import { useRecoilValue } from 'recoil';
 import { useToastContext } from '@librechat/client';
 import { PermissionTypes, Permissions, apiBaseUrl } from 'librechat-data-provider';
@@ -100,6 +101,43 @@ export const codeNoExecution: React.ElementType = memo(function MarkdownCodeNoEx
 });
 codeNoExecution.displayName = 'MarkdownCodeNoExecution';
 
+// Only an exact same-origin private video route is eligible. No provider credentials in the browser.
+const demoVideoPath = /^\/api\/agents\/demo-video\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+function DemoVideo({ href }: { href: string }) {
+  const auth = useContext(AuthContext);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [video, setVideo] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => { controller.current?.abort(); }, []);
+  useEffect(() => () => { if (video) URL.revokeObjectURL(video); }, [video]);
+  const check = async () => {
+    if (!auth?.token || busy || !demoVideoPath.test(href)) return;
+    setBusy(true);
+    const abort = new AbortController();
+    controller.current = abort;
+    try {
+      const response = await fetch(href, { headers: { Authorization: 'Bearer ' + auth.token }, signal: abort.signal, redirect: 'error', cache: 'no-store' });
+      if (response.ok && response.headers.get('Content-Type')?.startsWith('video/mp4')) {
+        setVideo(URL.createObjectURL(await response.blob()));
+        setStatus('Video listo');
+      } else {
+        const data = await response.json();
+        setStatus(['pending','in_progress','busy'].includes(data.status) ? 'El video se está procesando. Pulse consultar nuevamente.' : 'No se pudo recuperar el video. No se ha enviado otra generación.');
+      }
+    } catch {
+      if (!abort.signal.aborted) setStatus('No se pudo consultar. Intente consultar nuevamente.');
+    } finally { if (!abort.signal.aborted) setBusy(false); }
+  };
+  return (
+    <span className="my-2 block">
+      {video ? <video className="w-full rounded-lg" src={video} controls playsInline preload="metadata" /> :
+        <button type="button" onClick={check} disabled={busy || !auth?.token} className="rounded-lg border border-border-medium px-3 py-2">{busy ? 'Consultando…' : 'Consultar y reproducir video'}</button>}
+      {status && <span className="block text-sm" role="status">{status}</span>}
+    </span>
+  );
+}
+
 type TAnchorProps = {
   href: string;
   children: React.ReactNode;
@@ -129,6 +167,8 @@ export const a: React.ElementType = memo(function MarkdownAnchor({ href, childre
 
   const { refetch: downloadFile } = useFileDownload(user?.id ?? '', file_id, { direct: false });
   const props: { target?: string; onClick?: React.MouseEventHandler } = { target: '_blank' };
+
+  if (demoVideoPath.test(href)) return <DemoVideo href={href} />;
 
   if (!file_id || !filename) {
     return (

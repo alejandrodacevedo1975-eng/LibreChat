@@ -9,6 +9,7 @@ const {
   configureImageEditing,
   editorInstructions,
   hasDemoImage,
+  hasDemoVideo,
 } = require('~/server/services/Highlander/imageEditing');
 
 const loadAgent = (params) => loadAgentFn(params, { getAgent: db.getAgent, getMCPServerTools });
@@ -36,7 +37,7 @@ const buildOptions = (req, endpoint, parsedBody, endpointType) => {
     .then((agent) => {
       if (editing && agent) {
         agent.tools = [...new Set([...(agent.tools ?? []), EDITOR_TOOL])];
-        agent.instructions = [agent.instructions, hasDemoImage(req) ? 'Para esta solicitud explícita llama una sola vez a gemini_image_gen con el prompt de la imagen nueva y sin image_ids. No afirmes que generaste una imagen si la herramienta no la devuelve. Responde en español.' : editorInstructions].filter(Boolean).join('\n\n');
+        agent.instructions = [agent.instructions, hasDemoVideo(req) ? 'Para esta solicitud de video llama una sola vez a gemini_image_gen con el prompt de video y sin image_ids. Devuelve exactamente el enlace Markdown que entregue la herramienta; no inventes un enlace. La tarea se acepta primero, no digas que el video está listo hasta que se confirme.' : hasDemoImage(req) ? 'Para esta solicitud explícita llama una sola vez a gemini_image_gen con el prompt de la imagen nueva y sin image_ids. No afirmes que generaste una imagen si la herramienta no la devuelve. Responde en español.' : editorInstructions].filter(Boolean).join('\n\n');
       }
       return agent;
     })

@@ -44,6 +44,23 @@ router.use(requireJwtAuth);
 router.use(checkBan);
 router.use(uaParser);
 
+const {getDemoVideo}=require('~/server/services/Highlander/demoVideo');
+// At most one retrieval per job per process. No new billable generations here.
+const activeVideoReads=new Set();
+router.get('/demo-video/:id',async(req,res)=>{
+  const id=req.params.id;
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  if(activeVideoReads.has(id)||activeVideoReads.size>=3)return res.status(429).json({status:'busy'});
+  activeVideoReads.add(id);
+  try{
+    const result=await getDemoVideo({req,id});
+    if(result.status==='not_found')return res.status(404).json({status:'not_found'});
+    if(result.status==='completed'){res.type('video/mp4');return res.send(result.data);}
+    return res.json({status:result.status});
+  }catch{return res.status(502).json({status:'unavailable'});}
+  finally{activeVideoReads.delete(id);}
+});
 router.use('/', v1);
 
 /**
