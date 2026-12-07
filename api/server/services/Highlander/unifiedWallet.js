@@ -17,22 +17,26 @@ function checkBalance(b) {
   if (!b) throw Error('wallet_not_provisioned');
   return { available: units(b.available), reserved: units(b.reserved) };
 }
-function requireProof(p, product, now) {
+function requireProof(p, product, now, account, challenge) {
   // A server adapter must verify a fresh authentication proof, including replay protection.
   // This function validates the trusted adapter output, not arbitrary browser input.
   if (p?.verified !== true || p.product !== product || p.tenant != null ||
+      p.account !== account || p.challenge !== challenge ||
       !Number.isSafeInteger(p.expiresAt) || p.expiresAt <= now || p.expiresAt > now + 300000) {
     throw Error('identity_proof_required');
   }
-  return id(p.user);
+  return { user: id(p.user), proofId: id(p.proofId) };
 }
 function createUnifiedWallet({ store, now = Date.now }) {
   return {
-    async link({ account, aiProof, studioProof, consent }) {
-      id(account);
+    async link({ account, challenge, aiProof, studioProof, consent }) {
+      id(account); id(challenge);
       if (consent !== true) throw Error('consent_required');
-      const ai = requireProof(aiProof, 'ai', now());
-      const studio = requireProof(studioProof, 'studio', now());
+      const time = now();
+      const a = requireProof(aiProof, 'ai', time, account, challenge);
+      const s = requireProof(studioProof, 'studio', time, account, challenge);
+      const ai = a.user, studio = s.user;
+      const proofKeys = [key('link-proof', 'ai', a.proofId), key('link-proof', 'studio', s.proofId)];
       return store.transaction(async tx => {
         const existing = await tx.getLink(account);
         if (existing) {
@@ -41,6 +45,10 @@ function createUnifiedWallet({ store, now = Date.now }) {
         }
         for (const [product, user] of [['ai', ai], ['studio', studio]]) {
           if (await tx.getOwner(product, user)) throw Error('identity_already_linked');
+        }
+        for (const proofKey of proofKeys) {
+          if (await tx.getOperation(proofKey)) throw Error('identity_proof_replayed');
+          await tx.insertOperation(proofKey, { account, status: 'proof_consumed' });
         }
         // No legacy funds are transferred here. No automatic gift or account merge.
         await tx.insertLink({ account, ai, studio });
@@ -97,7 +105,7 @@ function createUnifiedWallet({ store, now = Date.now }) {
         if (await tx.getOperation(evidenceKey)) throw Error('evidence_already_used');
         const balance = checkBalance(await tx.getWallet(account));
         if (balance.reserved < old.amount) throw Error('wallet_inconsistent');
-        await tx.putWallet(account, { available: units(balance.available + old.amount - consumed), reserved: balance.reserved - old.amount });
+        await tx.putWallet(account, { available: units(balance.available + (old.amount - consumed)), reserved: balance.reserved - old.amount });
         await tx.insertOperation(evidenceKey, { account, operation, status: 'evidence' });
         await tx.replaceOperation(operation, { ...old, consumed, evidence, status: 'settled' });
         return { duplicate: false };
