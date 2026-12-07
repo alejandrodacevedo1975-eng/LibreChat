@@ -1,7 +1,7 @@
 name: HIGHLANDER shared wallet QA
 on:
   push:
-    branches: ['highlander/unified-wallet', 'highlander/chat-creative-engine']
+    branches: ['highlander/unified-wallet', 'highlander/chat-creative-engine', 'highlander/investor-demo-integration']
   pull_request:
     branches: ['main']
     paths:
