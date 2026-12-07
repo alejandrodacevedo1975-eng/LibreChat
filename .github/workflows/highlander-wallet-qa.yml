@@ -6,14 +6,15 @@ on:
     branches: ['main']
     paths:
       - 'api/server/services/Highlander/unifiedWallet.js'
-      - 'api/server/services/Highlander/qa/unifiedWallet.node.cjs'
+      - 'api/server/services/Highlander/mongoWalletStore.js'
+      - 'api/server/services/Highlander/qa/*Wallet*.cjs'
       - '.github/workflows/highlander-wallet-qa.yml'
 permissions:
   contents: read
 jobs:
   wallet:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -22,3 +23,23 @@ jobs:
         with:
           node-version: '22'
       - run: node --test api/server/services/Highlander/qa/unifiedWallet.node.cjs
+      - name: Start isolated local replica set
+        run: |
+          docker run -d --name walletqa -p 127.0.0.1:27017:27017 mongo:7.0 --replSet walletqa --bind_ip_all
+          for i in $(seq 1 60); do
+            if docker exec walletqa mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 2
+          done
+          docker exec walletqa mongosh --quiet --eval 'rs.initiate({_id:"walletqa",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 60); do
+            if docker exec walletqa mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Test durable adapter
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wallet-deps" --no-save --ignore-scripts --no-audit --no-fund mongodb@6.20.0
+          NODE_PATH="$RUNNER_TEMP/wallet-deps/node_modules" HIGHLANDER_WALLET_TEST_URI='mongodb://127.0.0.1:27017/?replicaSet=walletqa' node --test api/server/services/Highlander/qa/mongoWallet.node.cjs
+      - name: Remove disposable replica set
+        if: always()
+        run: docker rm -f walletqa || true
