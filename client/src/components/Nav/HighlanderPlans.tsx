@@ -10,36 +10,45 @@ const countries = {
 
 type Country = keyof typeof countries;
 
+const commonCapabilities = [
+  'Chat, razonamiento, educación, matemáticas y ciencias',
+  'Programación, SQL, depuración, aplicaciones y páginas web',
+  'Investigación web, análisis de datos, documentos y presentaciones',
+  'Redacción, traducción, historias, novelas y guiones',
+  'Memoria, productividad, voz, audio y automatización',
+  'Creación y edición de imágenes, videos y proyectos audiovisuales',
+] as const;
+
 const plans = [
   {
     id: 'free',
     name: 'Gratis',
     prices: { CO: 0, MX: 0, ES: 0 },
-    features: ['Chat con IA', 'Análisis de fotografías y PDF', 'Uso limitado', 'Publicidad prevista'],
+    features: ["Modelos económicos y cupos pequeños", "Imágenes pequeñas, calidad básica", "Clips de prueba muy cortos, calidad básica y menor realismo; sujetos a cupo financiado", "Uso reducido, publicidad prevista"],
   },
   {
     id: 'basic',
     name: 'Básico',
     prices: { CO: 19900, MX: 109, ES: 5.99 },
-    features: ['Mayor capacidad de chat', 'Análisis de documentos', 'Sin publicidad'],
+    features: ["Mayor capacidad, modelos económicos y razonamiento estándar", "Imágenes de resolución estándar y edición básica", "Videos cortos, calidad económica", "Proyectos pequeños, sin publicidad"],
   },
   {
     id: 'plus',
     name: 'Plus',
     prices: { CO: 49900, MX: 249, ES: 12.99 },
-    features: ['Modelos avanzados', 'Imágenes y documentos PDF, Word y Excel', 'Investigación y memoria', 'Creación de páginas web con créditos', 'Descarga de código y proyectos', 'Sin publicidad'],
+    features: ["Más razonamiento, contexto y modelos avanzados según costo", "Imágenes de mayor resolución y realismo", "Videos de mayor duración y calidad, varias escenas", "Proyectos medianos y mayor cuota"],
   },
   {
     id: 'pro',
     name: 'Pro',
-    prices: { CO: 99900, MX: 549, ES: 29.99 },
-    features: ['Todo lo previsto en Plus', 'Agente autónomo Builder', 'Tiendas y aplicaciones web', 'Integración con GitHub, Vercel y bases de datos', 'Ejecución de código, auditoría y automatización', 'Más créditos y prioridad'],
+    prices: { CO: 99900, MX: 1100, ES: 29.99 },
+    features: ["Razonamiento complejo, contexto ampliado y modelos premium según presupuesto", "Imágenes de alta calidad y edición avanzada", "Videos realistas, películas y novelas por escenas, con voces y música", "Proyectos complejos y prioridad", "Acceso previsto a motores de máximo nivel según presupuesto y disponibilidad"],
   },
   {
     id: 'business',
     name: 'Business',
-    prices: { CO: 199900, MX: 1099, ES: 59.99 },
-    features: ['Todo lo previsto en Pro', 'Más capacidad y proyectos simultáneos', 'Sistemas empresariales, CRM e inventarios', 'Bots e integraciones comerciales', 'Equipos, informes y soporte prioritario', 'Mayor presupuesto de créditos'],
+    prices: { CO: 199900, MX: 2200, ES: 59.99 },
+    features: ["Mayor presupuesto, capacidad y acceso a motores avanzados", "Imágenes de máxima calidad disponible según presupuesto", "Producción audiovisual extensa, mayor calidad, realismo y capacidad por escenas", "Equipos, proyectos simultáneos y soporte prioritario", "Mayor cuota de motores de máximo nivel según presupuesto y disponibilidad"],
   },
 ] as const;
 
@@ -60,7 +69,7 @@ export function HighlanderPlanCatalog() {
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-border-light bg-surface-secondary p-3 text-sm text-text-secondary">
-        Vista previa de lanzamiento. Los planes, prestaciones y límites todavía no están activados.
+        Una inteligencia artificial para aprender, investigar, programar, trabajar y crear. Vista previa de lanzamiento: los planes, prestaciones y límites todavía no están activados.
         No se realizan cobros.
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,15 +90,29 @@ export function HighlanderPlanCatalog() {
           ))}
         </select>
       </div>
+      <section aria-label="Capacidades previstas en todos los planes" className="rounded-xl border border-border-light p-4">
+        <h3 className="font-semibold text-text-primary">Todas las capacidades, desde el mismo chat</h3>
+        <p className="mt-2 text-xs text-text-secondary">Selección automática de motores según el plan, tarea y presupuesto. El acceso a un proveedor no garantiza todas las herramientas de su aplicación original.</p>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          {commonCapabilities.map((feature) => (
+            <li key={feature} className="flex items-start gap-2">
+              <Check size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <span>{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {plans.map((plan) => (
+        {plans.map((plan) => {
+          const name = country === 'MX' && plan.id === 'pro' ? 'Pro 100' : country === 'MX' && plan.id === 'business' ? 'Pro 200' : plan.name;
+          return (
           <section
             key={plan.id}
-            aria-label={'Plan ' + plan.name}
+            aria-label={'Plan ' + name}
             className={'flex flex-col gap-3 rounded-2xl border p-4 ' + (plan.id === 'plus' ? 'border-current text-text-primary' : 'border-border-light text-text-primary')}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-semibold">{plan.name}</h3>
+              <h3 className="text-lg font-semibold">{name}</h3>
               {plan.id === 'plus' && (
                 <span className="rounded-full bg-surface-secondary px-2 py-1 text-xs">Recomendado</span>
               )}
@@ -98,7 +121,7 @@ export function HighlanderPlanCatalog() {
               <span className="text-2xl font-bold">{formatPrice(plan.prices[country], country)}</span>
               <span className="ml-1 text-xs text-text-secondary">/ mes</span>
             </div>
-            <p className="text-xs font-medium text-text-secondary">Prestaciones previstas</p>
+            <p className="text-xs font-medium text-text-secondary">Capacidad y calidad previstas</p>
             <ul className="flex flex-1 flex-col gap-2 text-sm">
               {plan.features.map((feature) => (
                 <li key={feature} className="flex items-start gap-2">
@@ -111,11 +134,12 @@ export function HighlanderPlanCatalog() {
               {plan.id === 'free' ? 'Acceso actual sin suscripción comercial.' : 'Contratación aún no disponible.'}
             </p>
           </section>
-        ))}
+          );
+        })}
       </div>
       <p className="text-xs text-text-secondary">
         Precios propuestos de lanzamiento. El país seleccionado solo cambia la visualización;
-        no asigna un plan ni cambia la cuenta. Las prestaciones de pago tendrán límites de consumo.
+        no asigna un plan ni cambia la cuenta. Todas las funciones se solicitarán desde el mismo chat. La programación asistida no implica ejecución o publicación automática de código; las herramientas avanzadas requieren integración y pruebas. Los créditos, la duración disponible y la calidad dependen del plan y del modelo; los cupos exactos se definirán después de verificar los costos. No incluye generación ilimitada. El acceso gratuito a generación de pago solo se habilitará con financiación y límites verificados.
       </p>
     </div>
   );
