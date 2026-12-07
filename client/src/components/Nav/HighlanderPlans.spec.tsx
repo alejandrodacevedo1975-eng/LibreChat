@@ -17,7 +17,11 @@ describe('HIGHLANDER plan catalog', () => {
     const select = screen.getByLabelText('País y moneda');
     fireEvent.change(select, { target: { value: 'MX' } });
     expect(within(screen.getByRole('region', { name: 'Plan Plus' })).getByText(/MXN\s*249|249\s*MXN/)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Plan Pro 100' })).getByText(/1[,.\s]?100/)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Plan Pro 200' })).getByText(/2[,.\s]?200/)).toBeInTheDocument();
     fireEvent.change(select, { target: { value: 'ES' } });
+    expect(screen.getByRole('region', { name: 'Plan Pro' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Plan Business' })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Plan Plus' })).getByText(/12,99\s*EUR|EUR\s*12,99/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

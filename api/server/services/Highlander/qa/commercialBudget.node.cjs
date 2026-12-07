@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {computeApiCeiling}=require('../commercialBudget');
 const base={taxes:0,paymentFees:0,affiliate:0,operatingReserve:0,profitReserve:0,fundedFree:0};
 test('Mexico paid ceilings, amounts in MXN cents',()=>{
-  for(const [gross,cap] of [[10900,2180],[24900,4980],[54900,10980],[109900,21980]]){
+  for(const [gross,cap] of [[10900,2180],[24900,4980],[110000,22000],[220000,44000]]){
     assert.equal(computeApiCeiling({...base,gross}),cap);
   }
 });

@@ -41,14 +41,14 @@ const plans = [
   {
     id: 'pro',
     name: 'Pro',
-    prices: { CO: 99900, MX: 549, ES: 29.99 },
-    features: ["Razonamiento complejo, contexto ampliado y modelos premium según presupuesto", "Imágenes de alta calidad y edición avanzada", "Videos realistas, películas y novelas por escenas, con voces y música", "Proyectos complejos y prioridad"],
+    prices: { CO: 99900, MX: 1100, ES: 29.99 },
+    features: ["Razonamiento complejo, contexto ampliado y modelos premium según presupuesto", "Imágenes de alta calidad y edición avanzada", "Videos realistas, películas y novelas por escenas, con voces y música", "Proyectos complejos y prioridad", "Acceso previsto a motores de máximo nivel según presupuesto y disponibilidad"],
   },
   {
     id: 'business',
     name: 'Business',
-    prices: { CO: 199900, MX: 1099, ES: 59.99 },
-    features: ["Mayor presupuesto, capacidad y acceso a motores avanzados", "Imágenes de máxima calidad disponible según presupuesto", "Producción audiovisual extensa, mayor calidad, realismo y capacidad por escenas", "Equipos, proyectos simultáneos y soporte prioritario"],
+    prices: { CO: 199900, MX: 2200, ES: 59.99 },
+    features: ["Mayor presupuesto, capacidad y acceso a motores avanzados", "Imágenes de máxima calidad disponible según presupuesto", "Producción audiovisual extensa, mayor calidad, realismo y capacidad por escenas", "Equipos, proyectos simultáneos y soporte prioritario", "Mayor cuota de motores de máximo nivel según presupuesto y disponibilidad"],
   },
 ] as const;
 
@@ -103,14 +103,16 @@ export function HighlanderPlanCatalog() {
         </ul>
       </section>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {plans.map((plan) => (
+        {plans.map((plan) => {
+          const name = country === 'MX' && plan.id === 'pro' ? 'Pro 100' : country === 'MX' && plan.id === 'business' ? 'Pro 200' : plan.name;
+          return (
           <section
             key={plan.id}
-            aria-label={'Plan ' + plan.name}
+            aria-label={'Plan ' + name}
             className={'flex flex-col gap-3 rounded-2xl border p-4 ' + (plan.id === 'plus' ? 'border-current text-text-primary' : 'border-border-light text-text-primary')}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-semibold">{plan.name}</h3>
+              <h3 className="text-lg font-semibold">{name}</h3>
               {plan.id === 'plus' && (
                 <span className="rounded-full bg-surface-secondary px-2 py-1 text-xs">Recomendado</span>
               )}
@@ -132,7 +134,8 @@ export function HighlanderPlanCatalog() {
               {plan.id === 'free' ? 'Acceso actual sin suscripción comercial.' : 'Contratación aún no disponible.'}
             </p>
           </section>
-        ))}
+          );
+        })}
       </div>
       <p className="text-xs text-text-secondary">
         Precios propuestos de lanzamiento. El país seleccionado solo cambia la visualización;
