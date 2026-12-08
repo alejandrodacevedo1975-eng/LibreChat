@@ -5,6 +5,7 @@ const { requireJwtAuth, checkBan } = require('~/server/middleware');
 const { checkBudget } = require('~/server/services/Highlander/guardFinance');
 
 const router = express.Router();
+router.use('/engineering', require('./engineeringQueue').router);
 const directory = process.env.HIGHLANDER_AUTONOMY_CHAT_DIRECTORY;
 const users = new Set(
   (process.env.HIGHLANDER_AUTONOMY_CHAT_USERS || '').split(',').map((id) => id.trim()).filter(Boolean),

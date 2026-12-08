@@ -21,6 +21,7 @@ import {
   useSubmitMessage,
   useFocusChatEffect,
 } from '~/hooks';
+import { EngineeringQueue, useEngineeringQueue } from './EngineeringQueue';
 import { HighlanderAutonomy, useHighlanderAutonomy } from './HighlanderAutonomy';
 import PendingManualSkillsChips from './PendingManualSkillsChips';
 import { cn, getModelSpec, removeFocusRings } from '~/utils';
@@ -162,13 +163,24 @@ const ChatForm = memo(function ChatForm({
   });
 
   const { submitMessage, submitPrompt } = useSubmitMessage();
+  const scope = !conversationId || conversationId === Constants.NEW_CONVO ? 'new' : conversationId;
+  const engineering = useEngineeringQueue(startupConfig?.highlanderEngineeringQueue === true, scope);
   const autonomy = useHighlanderAutonomy(
     startupConfig?.highlanderAutonomyChat === true,
-    !conversationId || conversationId === Constants.NEW_CONVO ? 'new' : conversationId,
+    scope,
   );
 
   const submitChat = (data: { text: string }) => {
     const text = data.text.trim();
+    const engineer = /^\/engineer\s+([\s\S]+)$/.exec(text);
+    if (engineer && engineering.available) {
+      if (!engineering.send.isLoading) engineering.send.mutate(engineer[1], {
+        onSuccess: () => {
+          if (methods.getValues('text') === data.text) methods.setValue('text', '');
+        },
+      });
+      return;
+    }
     const build = /^\/build\s+([\s\S]+)$/.exec(text);
     const revise = /^\/revise\s+([\s\S]+)$/.exec(text);
     const continueProject = text === '/continue';
@@ -270,6 +282,7 @@ const ChatForm = memo(function ChatForm({
       )}
     >
       <div className="relative flex h-full flex-1 items-stretch md:flex-col">
+        <EngineeringQueue state={engineering} />
         <HighlanderAutonomy key={autonomy.key + (autonomy.job?.id ?? '')} state={autonomy} />
         <div className={cn('flex w-full items-center', isRTL && 'flex-row-reverse')}>
           <Mention

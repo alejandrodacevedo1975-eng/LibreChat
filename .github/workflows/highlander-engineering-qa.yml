@@ -7,6 +7,8 @@ on:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-engineering.node.mjs'
       - 'scripts/highlander/engineering.mjs'
+      - 'scripts/highlander/staging.mjs'
+      - 'packages/api/qa/highlander-staging.node.mjs'
       - '.github/workflows/highlander-engineering-qa.yml'
   pull_request:
     paths:
@@ -14,6 +16,8 @@ on:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-engineering.node.mjs'
       - 'scripts/highlander/engineering.mjs'
+      - 'scripts/highlander/staging.mjs'
+      - 'packages/api/qa/highlander-staging.node.mjs'
       - '.github/workflows/highlander-engineering-qa.yml'
 permissions:
   contents: read
@@ -33,4 +37,4 @@ jobs:
       - name: Validate engineering and repair a synthetic Git repository
         env:
           HIGHLANDER_ENGINEERING_CONTAINER: '1'
-        run: node --test --test-isolation=none packages/api/qa/highlander-engineering.node.mjs
+        run: node --test --test-isolation=none packages/api/qa/highlander-engineering.node.mjs packages/api/qa/highlander-staging.node.mjs

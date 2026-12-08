@@ -35,6 +35,7 @@ type Options = {
   verify: (files: Record<string, string>, signal: AbortSignal) => Promise<Evidence>;
   checkBudget: () => boolean;
   stopped: (id: string) => Promise<boolean>;
+  durationMs?: number;
   model?: { id: string; run: ManagedEngine; instruction: string; complex?: boolean };
 };
 
@@ -207,11 +208,15 @@ export function createEngineering(options: Options) {
   }
 
   return {
-    async start(signal?: AbortSignal) {
-      const id = randomUUID();
+    async start(signal?: AbortSignal, id = randomUUID()) {
+      if (await memory.load(id)) throw new Error('engineering_job_exists');
+      const timeout = options.durationMs ?? 60_000;
+      if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 600_000) {
+        throw new Error('engineering_duration_invalid');
+      }
       const job: EngineeringJob = {
         id, status: 'planned', phase: 'analyze', revision: policy.revision, policyHash: hash,
-        deadline: Date.now() + 60_000, attempts: 0, spendMicroUsd: 0, evidence: [],
+        deadline: Date.now() + timeout, attempts: 0, spendMicroUsd: 0, evidence: [],
       };
       await memory.save(job);
       return run(job, signal);
