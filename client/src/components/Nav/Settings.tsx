@@ -46,9 +46,9 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const tabs: SettingsTabValues[] = [
       SettingsTabValues.GENERAL,
+      SettingsTabValues.SPEECH,
       SettingsTabValues.CHAT,
       SettingsTabValues.COMMANDS,
-      SettingsTabValues.SPEECH,
       ...(hasAnyPersonalizationFeature ? [SettingsTabValues.PERSONALIZATION] : []),
       SettingsTabValues.DATA,
       ...(startupConfig?.balance?.enabled ? [SettingsTabValues.BALANCE] : []),
@@ -56,13 +56,15 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
       ...(aboutEnabled ? [SettingsTabValues.ABOUT] : []),
     ];
     const currentIndex = tabs.indexOf(activeTab);
+    const forward = isSmallScreen ? 'ArrowRight' : 'ArrowDown';
+    const backward = isSmallScreen ? 'ArrowLeft' : 'ArrowUp';
 
     switch (event.key) {
-      case 'ArrowDown':
+      case forward:
         event.preventDefault();
         setActiveTab(tabs[(currentIndex + 1) % tabs.length]);
         break;
-      case 'ArrowUp':
+      case backward:
         event.preventDefault();
         setActiveTab(tabs[(currentIndex - 1 + tabs.length) % tabs.length]);
         break;
@@ -88,6 +90,11 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
       label: 'com_nav_setting_general',
     },
     {
+      value: SettingsTabValues.SPEECH,
+      icon: <SpeechIcon className="icon-sm" aria-hidden="true" />,
+      label: 'com_nav_setting_speech',
+    },
+    {
       value: SettingsTabValues.CHAT,
       icon: <MessageSquare className="icon-sm" aria-hidden="true" />,
       label: 'com_nav_setting_chat',
@@ -96,11 +103,6 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
       value: SettingsTabValues.COMMANDS,
       icon: <Command className="icon-sm" aria-hidden="true" />,
       label: 'com_nav_commands',
-    },
-    {
-      value: SettingsTabValues.SPEECH,
-      icon: <SpeechIcon className="icon-sm" aria-hidden="true" />,
-      label: 'com_nav_setting_speech',
     },
     ...(hasAnyPersonalizationFeature
       ? [
@@ -208,7 +210,7 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
                   value={activeTab}
                   onValueChange={handleTabChange}
                   className="flex flex-col gap-10 md:flex-row"
-                  orientation="vertical"
+                  orientation={isSmallScreen ? "horizontal" : "vertical"}
                 >
                   <Tabs.List
                     aria-label="Settings"

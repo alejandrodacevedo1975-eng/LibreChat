@@ -24,6 +24,7 @@ on:
       - 'client/src/components/Chat/**'
       - 'client/src/components/Auth/**'
       - 'client/src/components/Nav/AccountSettings.tsx'
+      - 'client/src/components/Nav/Settings.tsx'
       - 'client/src/components/Nav/HighlanderPlans*'
       - 'client/vite.config.ts'
       - 'client/index.html'
@@ -91,6 +92,8 @@ jobs:
         run: cd api && npm test -- --runInBand --watch=false --coverage=false server/services/Files/Local/__tests__/images-missing.spec.js
       - name: Test HIGHLANDER attachment menu
         run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
+      - name: Test microphone availability
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false AudioRecorder.spec.tsx
       - name: Test native installation button
         run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false InstallHighlander.spec.tsx
       - name: Test HIGHLANDER plan catalog
