@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import AudioRecorder from './AudioRecorder';
+import AudioRecorder, { EnableMicrophoneButton } from './AudioRecorder';
 
 const mockStart = jest.fn();
 const mockStop = jest.fn();
@@ -39,6 +39,14 @@ describe('HIGHLANDER microphone', () => {
     expect(button).toBeInTheDocument();
     fireEvent.click(button);
     expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockAsk).not.toHaveBeenCalled();
+  });
+  it('shows a microphone control for existing users with dictation disabled, without recording', () => {
+    const enable = jest.fn();
+    render(<EnableMicrophoneButton disabled={false} onEnable={enable} />);
+    fireEvent.click(screen.getByRole('button', { name: 'com_nav_speech_to_text' }));
+    expect(enable).toHaveBeenCalledTimes(1);
+    expect(mockStart).not.toHaveBeenCalled();
     expect(mockAsk).not.toHaveBeenCalled();
   });
   it('cannot start when the chat is disabled', () => {

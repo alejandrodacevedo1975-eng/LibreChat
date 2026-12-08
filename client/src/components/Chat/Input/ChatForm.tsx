@@ -30,7 +30,7 @@ import FileFormChat from './Files/FileFormChat';
 import TextareaHeader from './TextareaHeader';
 import SkillsCommand from './SkillsCommand';
 import PromptsCommand from './PromptsCommand';
-import AudioRecorder from './AudioRecorder';
+import AudioRecorder, { EnableMicrophoneButton } from './AudioRecorder';
 import CollapseChat from './CollapseChat';
 import StreamAudio from './StreamAudio';
 import StopButton from './StopButton';
@@ -75,7 +75,7 @@ const ChatForm = memo(function ChatForm({
   const [isTextAreaFocused, setIsTextAreaFocused] = useState(false);
   const [backupBadges, setBackupBadges] = useState<Pick<BadgeItem, 'id'>[]>([]);
 
-  const SpeechToText = useRecoilValue(store.speechToText);
+  const [SpeechToText, setSpeechToText] = useRecoilState(store.speechToText);
   const TextToSpeech = useRecoilValue(store.textToSpeech);
   const chatDirection = useRecoilValue(store.chatDirection);
   const automaticPlayback = useRecoilValue(store.automaticPlayback);
@@ -376,12 +376,17 @@ const ChatForm = memo(function ChatForm({
                 }
               />
               <div className="mx-auto flex" />
-              {SpeechToText && (
+              {SpeechToText ? (
                 <AudioRecorder
                   methods={methods}
                   ask={submitMessage}
                   disabled={!endpoint || disableInputs || isNotAppendable || isSubmitting}
                   isSubmitting={isSubmitting}
+                />
+              ) : (
+                <EnableMicrophoneButton
+                  disabled={!endpoint || disableInputs || isNotAppendable || isSubmitting}
+                  onEnable={() => setSpeechToText(true)}
                 />
               )}
               <div className={`${isRTL ? 'ml-2' : 'mr-2'}`}>

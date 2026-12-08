@@ -7,6 +7,26 @@ import { globalAudioId } from '~/common';
 import { cn } from '~/utils';
 
 const isExternalSTT = (speechToTextEndpoint: string) => speechToTextEndpoint === 'external';
+// Keep a discoverable microphone even when an existing user's dictation preference is off.
+// Enabling the setting never starts listening; the next explicit tap starts recognition.
+export function EnableMicrophoneButton({ disabled, onEnable }: { disabled: boolean; onEnable: () => void }) {
+  const localize = useLocalize();
+  const label = localize('com_nav_speech_to_text');
+  return (
+    <button
+      id="audio-recorder-enable"
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onEnable}
+      disabled={disabled}
+      className="flex size-9 shrink-0 items-center justify-center rounded-full p-1 transition-colors hover:bg-surface-hover"
+    >
+      <MicOff className="stroke-text-secondary" aria-hidden="true" />
+    </button>
+  );
+}
+
 export default memo(function AudioRecorder({
   disabled,
   ask,
@@ -111,7 +131,7 @@ export default memo(function AudioRecorder({
           onClick={isListening === true ? handleStopRecording : handleStartRecording}
           disabled={disabled}
           className={cn(
-            'flex size-9 items-center justify-center rounded-full p-1 transition-colors hover:bg-surface-hover',
+            'flex size-9 shrink-0 items-center justify-center rounded-full p-1 transition-colors hover:bg-surface-hover',
           )}
           title={localize('com_ui_use_micrphone')}
           aria-pressed={isListening}
