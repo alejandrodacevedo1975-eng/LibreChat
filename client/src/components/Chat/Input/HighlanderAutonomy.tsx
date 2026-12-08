@@ -5,7 +5,7 @@ import { useLocalize } from '~/hooks';
 import { useAuthContext } from '~/hooks/AuthContext';
 
 type Status = 'planned' | 'building' | 'verifying' | 'completed' | 'failed' | 'cancelled';
-type Job = { id: string; status: Status; scope: string };
+type Job = { id: string; status: Status; scope: string; projectId?: string; revision?: number };
 type Result = { job: Job | null };
 
 const endpoint = () => apiBaseUrl() + '/api/agents/autonomy';
@@ -26,8 +26,9 @@ export function useHighlanderAutonomy(enabled: boolean, scope: string) {
   });
 
   const start = useMutation({
-    mutationFn: ({ instruction, id }: { instruction: string; id: string }): Promise<Result> =>
-      request.post(endpoint(), { scope, instruction, id }),
+    mutationFn: (
+      command: { instruction: string; id: string; parentId?: string; mode?: 'revise' | 'continue' },
+    ): Promise<Result> => request.post(endpoint(), { ...command, scope }),
     onSuccess: (result) => queryClient.setQueryData(key, result),
   });
   const cancel = useMutation({
@@ -58,8 +59,18 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
   const localize = useLocalize();
   const [showPreview, setShowPreview] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
-  const id = state.job?.id;
-  const ready = state.available && state.job?.status === 'completed';
+  const [selected, setSelected] = useState<string>();
+  const latestId = state.job?.id;
+  const versions = useQuery<{ versions: Job[] }>({
+    queryKey: ['highlanderAutonomyVersions', state.key, latestId, state.job?.status],
+    queryFn: ({ signal }) => request.get(endpoint() + '/' + latestId + '/versions', { signal }),
+    enabled: state.available && !!state.job?.projectId && !active(state.job),
+    retry: false,
+    cacheTime: 0,
+  });
+  const current = versions.data?.versions.find((version) => version.id === selected) ?? state.job;
+  const id = current?.id;
+  const ready = state.available && current?.status === 'completed';
   const preview = useQuery<{ html: string }>({
     queryKey: ['highlanderAutonomyArtifact', state.key, id],
     queryFn: ({ signal }) => request.get(endpoint() + '/' + id + '/artifact', { signal }),
@@ -68,17 +79,21 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
     cacheTime: 0,
   });
 
-  async function download() {
+  async function download(source = false) {
     if (!id) return;
     setDownloadError(false);
     try {
-      const data = await request.get<Blob>(endpoint() + '/' + id + '/artifact?download=1', {
-        responseType: 'blob',
-      });
+      const data = source
+        ? new Blob([JSON.stringify(await request.get(endpoint() + '/' + id + '/files'), null, 2)], {
+            type: 'application/json',
+          })
+        : await request.get<Blob>(endpoint() + '/' + id + '/artifact?download=1', {
+            responseType: 'blob',
+          });
       const href = URL.createObjectURL(data);
       const link = document.createElement('a');
       link.href = href;
-      link.download = 'highlander-app.html';
+      link.download = source ? 'highlander-project.json' : 'highlander-app.html';
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch {
@@ -89,13 +104,27 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
   if (!state.available || (!state.job && !state.start.isLoading && !state.error)) return null;
   return (
     <section className="w-full text-sm text-text-primary" aria-live="polite">
-      {state.job && <p>{localize(statuses[state.job.status])}</p>}
+      {current && <p>{localize(statuses[current.status])}</p>}
+      {(versions.data?.versions.length ?? 0) > 1 && (
+        <label>
+          {localize('com_ui_highlander_autonomy_version')}
+          <select
+            className="ms-2 rounded border bg-transparent"
+            value={id}
+            onChange={(event) => { setSelected(event.target.value); setShowPreview(false); }}
+          >
+            {versions.data?.versions.map((version) => (
+              <option key={version.id} value={version.id}>{version.revision}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {state.start.isLoading && <p>{localize(statuses.planned)}</p>}
       {(state.error || preview.isError || downloadError) && (
         <p role="alert">{localize('com_ui_highlander_autonomy_error')}</p>
       )}
-      {id && active(state.job) && (
-        <button type="button" className="underline" disabled={state.cancel.isLoading} onClick={() => state.cancel.mutate(id)}>
+      {latestId && active(state.job) && (
+        <button type="button" className="underline" disabled={state.cancel.isLoading} onClick={() => state.cancel.mutate(latestId)}>
           {localize('com_ui_highlander_autonomy_cancel')}
         </button>
       )}
@@ -107,6 +136,11 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
           <button type="button" className="underline" onClick={() => void download()}>
             {localize('com_ui_highlander_autonomy_download')}
           </button>
+          {current?.projectId && (
+            <button type="button" className="underline" onClick={() => void download(true)}>
+              {localize('com_ui_highlander_autonomy_files')}
+            </button>
+          )}
         </div>
       )}
       {ready && showPreview && preview.data && (

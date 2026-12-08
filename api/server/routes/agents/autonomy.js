@@ -26,6 +26,7 @@ if (enabled) {
   const { createAutonomyChat } = require(source + '/chat.mts');
   const { createJobMemory } = require(source + '/memory.mts');
   const web = require(source + '/web.mts');
+  const { createProjectBuilder } = require(source + '/project.mts');
   const { acquireLocalScheduler } = require(source + '/lease.mts');
   const jobsDirectory = join(directory, 'chat-jobs');
   const zero = { cap: 0, spent: 0, reserved: 0 };
@@ -33,6 +34,8 @@ if (enabled) {
   const service = createAutonomyChat({
     memory: createJobMemory(jobsDirectory),
     web,
+    projectBuilder: createProjectBuilder(),
+    dynamic: process.env.HIGHLANDER_AUTONOMY_DYNAMIC_BUILDER === 'true',
     authorize: (principal) => users.has(principal.user),
     checkBudget: () => checkBudget({ quote: 0, scopes }).allowed,
     reportError: () => logger.error('[highlander/autonomy] scheduler failed'),
@@ -74,8 +77,8 @@ if (enabled) {
 
   router.post('/', route(async (req, res, owner) => {
     if (!req.is('application/json')) return res.sendStatus(415);
-    const { scope, instruction, id } = req.body ?? {};
-    const result = await service.start(owner, scope, instruction, id);
+    const { scope, instruction, id, parentId, mode } = req.body ?? {};
+    const result = await service.start(owner, scope, instruction, id, parentId, mode);
     return res.status(result.status).json('job' in result ? { job: result.job } : {});
   }));
   router.get('/', route(async (req, res, owner) => {
@@ -89,6 +92,14 @@ if (enabled) {
     if (!req.is('application/json')) return res.sendStatus(415);
     const result = await service.get(owner, req.params.id, 'cancel');
     return res.status(result.status).json('job' in result ? { job: result.job } : {});
+  }));
+  router.get('/:id/versions', route(async (req, res, owner) => {
+    const result = await service.get(owner, req.params.id, 'versions');
+    return res.status(result.status).json('versions' in result ? { versions: result.versions } : {});
+  }));
+  router.get('/:id/files', route(async (req, res, owner) => {
+    const result = await service.get(owner, req.params.id, 'files');
+    return res.status(result.status).json('files' in result ? { files: result.files } : {});
   }));
   router.get('/:id/artifact', route(async (req, res, owner) => {
     const result = await service.get(owner, req.params.id, 'artifact');

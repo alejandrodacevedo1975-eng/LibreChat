@@ -30,3 +30,19 @@ Escribe `/build Mi aplicación` en el compositor del chat. El piloto genera un c
 El scheduler admite un trabajo activo por usuario y tenant, tres solicitudes nuevas por minuto y usuario, hasta dos intentos por trabajo y un plazo máximo de 30 segundos. El almacenamiento del piloto admite hasta 128 trabajos. Al alcanzar ese límite, el servicio rechaza solicitudes nuevas. FINANCE fija el gasto permitido en cero. La ruta utiliza JWT, comprobación de bloqueo y lista de acceso del servidor. Una conversación se usa únicamente como clave de visualización dentro del propietario y tenant del trabajo. El chat no pasa solicitudes a Codex, Muse ni a otros proveedores.
 
 `createOfficialCodexAdapter` puede cargar `@openai/codex-sdk` en un trabajador autorizado provisto por el servidor. La opción queda desactivada por defecto. La integración de pruebas suministra un SDK simulado y verifica que una denegación de presupuesto impida incluso cargarlo. La ejecución de código arbitrario y la distribución de trabajadores entre hosts quedan fuera del piloto.
+
+## BUILDER de proyectos
+
+En un entorno de pruebas con el piloto de chat habilitado, activa también `HIGHLANDER_AUTONOMY_DYNAMIC_BUILDER=true`. CORE interpreta el texto, delega el plan, compila tres archivos web y pide a QA que verifique el manifiesto. Un diagnóstico persistido permite un segundo intento. El scheduler conserva el límite de cero micro-USD, dos intentos por trabajo y 30 segundos por ejecución. Los proyectos previos del piloto de contador siguen disponibles.
+
+- `/build Tienda verde con carrito llamada Mercado; productos: Té=7,Café=13`
+- `/build Calculadora científica llamada Ciencia, en morado`
+- `/build Página empresarial con contacto llamada Estudio; servicios: Diseño,Soporte`
+- `/revise Añade contacto en morado` crea una versión a partir del resultado actual.
+- `/continue` retoma el último trabajo cancelado o fallido como una versión nueva bajo los mismos límites. Tras un reinicio dentro del plazo, el scheduler retoma el checkpoint pendiente de forma automática.
+
+El compilador admite combinaciones de secciones, títulos, temas, catálogos y servicios. Hay componentes para carrito local, operaciones científicas y contacto. Los adaptadores devuelven datos validados del plan y el compilador genera el código. La tienda usa datos sintéticos sin checkout. El chat permite elegir una versión y descargar el HTML autocontenido o los tres archivos en un manifiesto JSON.
+
+Ollama utiliza su endpoint oficial local en loopback y exige habilitación y una función de autorización del servidor. Codex utiliza el adaptador del SDK oficial y el mismo validador de planes en las pruebas. El scheduler del chat usa solamente el motor determinista local. Los proveedores reales y Muse continúan desactivados. La disponibilidad de un motor real queda sujeta a autorización y validación separadas.
+
+Los archivos conservan su versión en MEMORY. GUARD valida el acceso cada vez que se consulta una versión o artefacto. La previsualización mantiene el origen opaco y la CSP con hashes. La API no interpreta JavaScript de proveedores. La prueba de navegador ejecuta las aplicaciones generadas en Chromium dentro de un contenedor sin red, sin capacidades Linux, con raíz de solo lectura y límites de CPU, memoria, procesos y tiempo. Los fixtures incluyen carrito y reinicio de total, raíz cuadrada y entrada inválida, y servicios y contacto. La generación de JavaScript arbitrario y la ejecución de backends quedan fuera de este piloto.

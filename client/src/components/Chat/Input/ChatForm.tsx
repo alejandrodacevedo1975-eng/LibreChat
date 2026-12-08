@@ -168,13 +168,18 @@ const ChatForm = memo(function ChatForm({
   );
 
   const submitChat = (data: { text: string }) => {
-    const command = /^\/build\s+([\s\S]+)$/.exec(data.text.trim());
-    if (!autonomy.available || !command) {
-      return submitMessage(data);
-    }
+    const text = data.text.trim();
+    const build = /^\/build\s+([\s\S]+)$/.exec(text);
+    const revise = /^\/revise\s+([\s\S]+)$/.exec(text);
+    const continueProject = text === '/continue';
+    if (!autonomy.available || (!build && !autonomy.job?.projectId) ||
+        (!build && !revise && !continueProject)) return submitMessage(data);
     if (autonomy.start.isLoading) return;
+    const parentId = !build ? autonomy.job?.id : undefined;
+    if (!build && !parentId) return;
+    const mode = revise ? ('revise' as const) : continueProject ? ('continue' as const) : undefined;
     autonomy.start.mutate(
-      { instruction: command[1], id: crypto.randomUUID() },
+      { instruction: build?.[1] ?? revise?.[1] ?? '', id: crypto.randomUUID(), parentId, mode },
       { onSuccess: () => {
         if (methods.getValues('text') === data.text) methods.setValue('text', '');
       } },

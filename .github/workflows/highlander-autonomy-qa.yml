@@ -6,6 +6,9 @@ on:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-autonomy-*.node.*'
       - 'scripts/highlander/autonomy.mjs'
+      - 'scripts/highlander/browser.Dockerfile'
+      - 'packages/api/qa/highlander-autonomy-browser.mjs'
+      - 'packages/api/qa/highlander-autonomy-project-browser.mjs'
       - 'api/server/services/Highlander/**'
       - 'api/server/routes/agents/**'
       - 'api/server/routes/config.js'
@@ -17,6 +20,9 @@ on:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-autonomy-*.node.*'
       - 'scripts/highlander/autonomy.mjs'
+      - 'scripts/highlander/browser.Dockerfile'
+      - 'packages/api/qa/highlander-autonomy-browser.mjs'
+      - 'packages/api/qa/highlander-autonomy-project-browser.mjs'
       - 'api/server/services/Highlander/**'
       - 'api/server/routes/agents/**'
       - 'api/server/routes/config.js'
@@ -28,7 +34,7 @@ permissions:
 jobs:
   offline:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,3 +51,7 @@ jobs:
         env:
           HIGHLANDER_TEST_CHROME: /usr/bin/google-chrome
         run: node --test --test-isolation=none packages/api/qa/highlander-autonomy-browser.mjs
+      - name: Build offline project browser image
+        run: docker build -t highlander-builder-browser -f scripts/highlander/browser.Dockerfile scripts/highlander
+      - name: Verify generated projects in network-isolated Chromium
+        run: node --test --test-isolation=none packages/api/qa/highlander-autonomy-project-browser.mjs
