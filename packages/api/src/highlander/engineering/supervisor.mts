@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Change, Policy, Snapshot, applyChange, snapshot } from './repository.mjs';
 import type { Evidence } from './worker.mjs';
+import type { Call, ManagedEngine } from './core.mjs';
 import type { createJobMemory } from '../autonomy/memory.mjs';
 
 type Status = 'planned' | 'building' | 'verifying' | 'completed' | 'failed' | 'cancelled';
@@ -14,7 +15,10 @@ export type EngineeringJob = {
   policyHash: string;
   deadline: number;
   attempts: number;
-  spendMicroUsd: 0;
+  spendMicroUsd: number;
+  calls?: Call[];
+  modelAnalysis?: string;
+  reviewFeedback?: string;
   analysis?: { source: string; test: string; mechanism: string };
   diagnosis?: string;
   change?: Change;
@@ -31,6 +35,7 @@ type Options = {
   verify: (files: Record<string, string>, signal: AbortSignal) => Promise<Evidence>;
   checkBudget: () => boolean;
   stopped: (id: string) => Promise<boolean>;
+  model?: { id: string; run: ManagedEngine; instruction: string; complex?: boolean };
 };
 
 export function planFixture(base: Snapshot, policy: Policy): Change | undefined {
@@ -43,6 +48,7 @@ export function createEngineering(options: Options) {
   const policy = Object.freeze({ ...options.policy });
   const hash = createHash('sha256').update(JSON.stringify([
     policy.repository, policy.revision, policy.source, policy.test,
+    ...(options.model ? [options.model.id, options.model.instruction, options.model.complex] : []),
   ])).digest('hex');
   const memory = options.memory;
 
@@ -68,6 +74,19 @@ export function createEngineering(options: Options) {
       await checkStop();
       signal.throwIfAborted();
       const base = await options.read(policy);
+      const ask = async (role: 'analyze' | 'build' | 'review', data: object) => {
+        if (!options.model) throw new Error('engineering_model_unavailable');
+        job.calls ??= [];
+        return options.model.run(role, JSON.stringify({ instruction: options.model.instruction, role, ...data }), {
+          calls: job.calls,
+          retain: async () => {
+            job.spendMicroUsd = job.calls?.filter((call) => call.state === 'settled')
+              .reduce((sum, call) => sum + call.microUsd, 0) ?? 0;
+            await memory.save(job);
+          },
+          signal,
+        }, options.model.complex);
+      };
       while (isActive()) {
         await checkStop();
         signal.throwIfAborted();
@@ -76,6 +95,15 @@ export function createEngineering(options: Options) {
           job.diagnosis = 'budget_denied';
         } else if (job.phase === 'analyze') {
           job.analysis = { source: policy.source, test: policy.test, mechanism: 'ES module and Node test' };
+          if (options.model) {
+            const result = await ask('analyze', {
+              format: '{ "summary": "bounded analysis" }', files: base.files,
+            }) as { summary?: string } | null;
+            if (typeof result?.summary !== 'string' || !result.summary.trim() || result.summary.length > 2000) {
+              throw new Error('engineering_analysis_invalid');
+            }
+            job.modelAnalysis = result.summary;
+          }
           job.phase = 'baseline';
           job.status = 'verifying';
         } else if (job.phase === 'baseline') {
@@ -95,7 +123,20 @@ export function createEngineering(options: Options) {
             job.diagnosis = 'repair_limit';
           } else {
             job.attempts++;
-            const change = options.planner(base, policy, job.attempts);
+            const change = options.model
+              ? await ask('build', {
+                  format: '{ "path": "authorized source", "replacement": "complete ES module with trailing newline" }',
+                  source: policy.source, files: base.files, analysis: job.modelAnalysis,
+                  attempt: job.attempts, evidence: job.evidence, feedback: job.reviewFeedback,
+                  previous: job.change?.after,
+                }).then((result) => {
+                  const response = result as { path?: string; replacement?: string } | null;
+                  if (typeof response?.path !== 'string' || typeof response.replacement !== 'string') {
+                    throw new Error('engineering_proposal_invalid');
+                  }
+                  return { path: response.path, before: base.files[policy.source], after: response.replacement };
+                })
+              : options.planner(base, policy, job.attempts);
             if (!change) {
               job.status = 'failed';
               job.diagnosis = 'no_supported_repair';
@@ -122,10 +163,26 @@ export function createEngineering(options: Options) {
           if (!job.evidence.some((item) => item.phase === 'verify' && item.result.build === 0 && item.result.tests === 0)) {
             throw new Error('review_evidence_missing');
           }
+          if (options.model) {
+            const result = await ask('review', {
+              format: '{ "accept": true, "reason": "bounded review" }',
+              source: policy.source, diff: candidate.diff, evidence: job.evidence,
+            }) as { accept?: boolean; reason?: string } | null;
+            if (typeof result?.accept !== 'boolean' || typeof result.reason !== 'string' ||
+                result.reason.length > 2000) throw new Error('engineering_review_invalid');
+            job.reviewFeedback = result.reason;
+            if (!result.accept) {
+              job.status = 'building';
+              job.phase = 'repair';
+              job.diagnosis = 'candidate_review_rejected';
+              await memory.save(job);
+              continue;
+            }
+          }
           job.review = {
             changes: candidate.diff,
-            commitMessage: 'Correct arithmetic regression',
-            pullRequestTitle: 'Correct arithmetic regression',
+            commitMessage: options.model ? 'Address verified regression' : 'Correct arithmetic regression',
+            pullRequestTitle: options.model ? 'Address verified regression' : 'Correct arithmetic regression',
             pullRequestBody: 'Base: ' + job.revision + '\n\nThe baseline failed. The candidate passed the isolated syntax check and tests. Publication requires operator authorization.',
           };
           job.diagnosis = 'verified_repair';

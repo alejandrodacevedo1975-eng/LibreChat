@@ -10,7 +10,7 @@ export type Evidence = { build: number; tests: number | null };
 const execute = promisify(execFile);
 const image = 'node:24-bookworm-slim';
 
-export function createContainerVerifier(policy: Policy, docker = '/usr/bin/docker') {
+export function createContainerVerifier(policy: Policy, docker = '/usr/bin/docker', restricted = false) {
   return async (files: Record<string, string>, signal: AbortSignal): Promise<Evidence> => {
     const root = await mkdtemp(join(tmpdir(), 'highlander-engineering-'));
     try {
@@ -45,7 +45,7 @@ export function createContainerVerifier(policy: Policy, docker = '/usr/bin/docke
           }
         }
         const build = await command(['--check', policy.source]);
-        return { build, tests: build === 0 ? await command(['--test', policy.test]) : null };
+        return { build, tests: build === 0 ? await command([...(restricted ? ['--permission', '--allow-fs-read=/project'] : []), '--test', ...(restricted ? ['--test-isolation=none'] : []), policy.test]) : null };
       } finally {
         await rm(config, { recursive: true, force: true });
       }

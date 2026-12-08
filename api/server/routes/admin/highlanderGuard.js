@@ -1,4 +1,6 @@
 const express = require('express');
+const { lstat } = require('node:fs/promises');
+const { isAbsolute } = require('node:path');
 const { SystemCapabilities } = require('@librechat/data-schemas');
 const { requireJwtAuth } = require('~/server/middleware');
 const { requireCapability } = require('~/server/middleware/roles/capabilities');
@@ -35,5 +37,20 @@ router.get('/studio', async (_req, res) => {
   const result = await readStudioReport();
   if (result.state !== 'ok') return res.sendStatus(503);
   return res.json(result.value);
+});
+router.get('/engineering', async (_req, res) => {
+  if (process.env.HIGHLANDER_ENGINEERING_MONITOR_ENABLED !== 'true') return res.sendStatus(404);
+  const directory = process.env.HIGHLANDER_ENGINEERING_REPORT_DIRECTORY;
+  if (!directory || !isAbsolute(directory) || Number(process.versions.node.split('.')[0]) < 24) {
+    return res.sendStatus(503);
+  }
+  try {
+    if (!(await lstat(directory)).isDirectory()) return res.sendStatus(503);
+    const { createJobMemory } = require('../../../../packages/api/src/highlander/autonomy/memory.mts');
+    const { summarizeEngineering } = require('../../../../packages/api/src/highlander/engineering/report.mts');
+    return res.json({ jobs: summarizeEngineering(await createJobMemory(directory).list()) });
+  } catch {
+    return res.sendStatus(503);
+  }
 });
 module.exports = router;

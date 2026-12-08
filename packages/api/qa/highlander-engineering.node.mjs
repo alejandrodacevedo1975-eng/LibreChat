@@ -182,3 +182,154 @@ if (process.env.HIGHLANDER_ENGINEERING_CONTAINER === '1') {
     assert.match(output.stdout, /verified_repair/);
   });
 }
+
+test('managed CORE reserves before invoking, prefers open engines and fails closed on uncertain usage', async () => {
+  const { createEngineeringCore } = await import('../src/highlander/engineering/core.mts');
+  const { createHttpEngineeringEngine, createMeteredCodexEngine } = await import('../src/highlander/engineering/engines.mts');
+  const { default: finance } = await import('../../../api/server/services/Highlander/guardFinance.js');
+  const controls = { maxCalls: 4, maxTokens: 12_000, maxMicroUsd: 0, maxCredits: 0,
+    microUsdPerCredit: 100, outputPerCall: 256, allowPremium: false };
+  const calls = [];
+  let durable = [];
+  let invoked = 0;
+  const core = createEngineeringCore([
+    { id: 'premium', tier: 'premium', roles: ['build'], inputRate: 1, outputRate: 1,
+      invoke: async () => assert.fail('unexpected premium call') },
+    { id: 'open', tier: 'open', roles: ['build'], inputRate: 0, outputRate: 0, invoke: async () => {
+      assert.equal(durable.at(-1)?.state, 'reserved');
+      invoked++;
+      return { text: '{}', usage: { input: 10, output: invoked === 1 ? 5 : 300 }, provenance: 'simulation' };
+    } },
+  ], controls, finance.quoteMicroUsd);
+  const context = { calls, retain: async () => { durable = structuredClone(calls); }, signal: new AbortController().signal };
+  await core('build', 'fixture', context);
+  assert.deepEqual(calls[0], { engine: 'open', role: 'build', state: 'settled', input: 10, output: 5,
+    microUsd: 0, credits: 0, provenance: 'simulation' });
+  await assert.rejects(core('build', 'fixture', context), /outside_reservation/);
+  assert.equal(durable.at(-1).state, 'reserved');
+  await assert.rejects(core('build', 'fixture', context), /reservation_unresolved/);
+  const denied = createEngineeringCore([{ id: 'paid', tier: 'standard', roles: ['build'], inputRate: 200,
+    outputRate: 300, invoke: async () => assert.fail('budget bypass') }], controls, finance.quoteMicroUsd);
+  await assert.rejects(denied('build', 'fixture', { ...context, calls: [] }), /budget_or_engine_denied/);
+  for (const [provider, expected] of [
+    ['groq', 'https://api.groq.com/openai/v1/chat/completions'],
+    ['openrouter', 'https://openrouter.ai/api/v1/chat/completions'],
+    ['ollama', 'http://127.0.0.1:11434/api/chat'],
+  ]) {
+    const disabled = createHttpEngineeringEngine({ provider, model: 'fixture',
+      bearer: async () => assert.fail('credential lookup'), transport: async () => assert.fail('network') });
+    await assert.rejects(disabled('fixture', 64, context.signal), /provider_disabled/);
+    const mocked = createHttpEngineeringEngine({ provider, model: 'fixture', enabled: true,
+      authorize: () => true, bearer: async () => 'synthetic-transport-test', transport: async (url, options) => {
+        assert.equal(url, expected);
+        assert.equal(options.redirect, 'error');
+        const request = JSON.parse(options.body);
+        assert.equal(request.options?.num_predict ?? request.max_completion_tokens, 64);
+        if (provider === 'openrouter') assert.equal(request.provider.allow_fallbacks, false);
+        return Response.json(provider === 'ollama' ? {
+          message: { content: '{}' }, prompt_eval_count: 12, eval_count: 4,
+        } : { choices: [{ message: { content: '{}' } }], usage: { prompt_tokens: 12, completion_tokens: 4 } });
+      },
+    });
+    const result = await mocked('fixture', 64, context.signal);
+    assert.deepEqual(result.usage, { input: 12, output: 4 });
+    assert.equal(result.provenance, 'simulation');
+  }
+  await assert.rejects(createMeteredCodexEngine()('fixture', 64, context.signal), /provider_disabled/);
+  const mockedCodex = createMeteredCodexEngine({ enabled: true, provenance: 'simulation', withAuthorizedWorker: async (limit, _signal, invoke) => {
+    assert.equal(limit, 64);
+    return invoke({
+      startThread(options) {
+        assert.equal(options.networkAccessEnabled, false);
+        assert.equal(options.approvalPolicy, 'never');
+        return { run: async () => ({ finalResponse: '{}', usage: { input_tokens: 12, output_tokens: 4 } }) };
+      },
+    }, '/example/isolated');
+  } });
+  assert.deepEqual((await mockedCodex('fixture', 64, context.signal)).usage, { input: 12, output: 4 });
+});
+
+test('maintenance inventory and administrative report omit source, model content and patch', async (t) => {
+  const { policy, git } = await fixture(t);
+  const { prepareMaintenance } = await import('../../../scripts/highlander/maintenance.mjs');
+  const { summarizeEngineering } = await import('../src/highlander/engineering/report.mts');
+  const proposal = await prepareMaintenance(policy.repository, policy.revision);
+  assert.equal(proposal.publication, 'operator_only');
+  assert.ok(proposal.missing.includes('docs/highlander-engineering.md'));
+  assert.equal((await git('status', '--short')).stdout, '');
+  const report = summarizeEngineering([{ id: 'id', status: 'completed', review: { changes: 'private-diff' },
+    modelAnalysis: 'private-analysis', calls: [{ input: 12, output: 4, state: 'settled', provenance: 'simulation',
+      microUsd: 0, credits: 0 }] }]);
+  assert.equal(report[0].tokens, 16);
+  assert.equal(report[0].simulations, 1);
+  assert.doesNotMatch(JSON.stringify(report), /private-/);
+});
+
+if (process.env.HIGHLANDER_ENGINEERING_CONTAINER === '1') {
+  test('simulated agents repair a new interval problem against real isolated tests', async (t) => {
+    const { root, git, policy, base } = await fixture(t);
+    const { applyModuleChange } = await import('../src/highlander/engineering/repository.mts');
+    const { createEngineeringCore } = await import('../src/highlander/engineering/core.mts');
+    const { createContainerVerifier } = await import('../src/highlander/engineering/worker.mts');
+    const { default: finance } = await import('../../../api/server/services/Highlander/guardFinance.js');
+    const original = 'export function mergeRanges(ranges) { return ranges; }\n';
+    const merge = (joinAdjacent) => `export function mergeRanges(ranges) {
+      const result = [];
+      for (const [start, end] of [...ranges].sort((a,b) => a[0] - b[0])) {
+        const last = result.at(-1);
+        if (last && start <= last[1]${joinAdjacent ? ' + 1' : ''}) last[1] = Math.max(last[1], end);
+        else result.push([start, end]);
+      }
+      return result;
+    }\n`;
+    await writeFile(join(policy.repository, source), original);
+    await writeFile(join(policy.repository, tests), `import { mergeRanges } from '../src/score.mjs';
+      import test from 'node:test';
+      import assert from 'node:assert/strict';
+      test('merges overlapping and adjacent integer ranges without modifying original input', () => {
+        const ranges = [[12, 14], [1, 3], [4, 6], [2, 4], [15, 15]];
+        assert.deepEqual(mergeRanges(ranges), [[1, 6], [12, 15]]);
+        assert.deepEqual(ranges, [[12, 14], [1, 3], [4, 6], [2, 4], [15, 15]]);
+        assert.deepEqual(mergeRanges([]), []);
+      });
+    `);
+    await git('add', '--', source, tests);
+    await git('commit', '-qm', 'Add interval normalization fixture');
+    policy.revision = (await git('rev-parse', 'HEAD')).stdout.trim();
+    const stages = [];
+    const engine = (id, roles) => ({
+      id, tier: 'open', roles, inputRate: 0, outputRate: 0,
+      invoke: async (prompt) => {
+        const request = JSON.parse(prompt);
+        stages.push([id, request.role]);
+        if (request.role === 'build' && request.attempt === 2) {
+          assert.equal(request.evidence.at(-1).result.tests, 1);
+        }
+        const response = request.role === 'analyze' ? { summary: 'Intervals require ordering and adjacency merging.' } :
+          request.role === 'review' ? { accept: true, reason: 'Uses fresh arrays and handles adjacent ranges.' } :
+          { path: source, replacement: merge(request.attempt === 2) };
+        return { text: JSON.stringify(response), usage: { input: 40, output: 20 }, provenance: 'simulation' };
+      },
+    });
+    const runModel = createEngineeringCore([engine('open-author', ['analyze', 'build']),
+      engine('open-reviewer', ['review'])], {
+      maxCalls: 5, maxTokens: 20_000, maxMicroUsd: 0, maxCredits: 0,
+      microUsdPerCredit: 100, outputPerCall: 500,
+    }, finance.quoteMicroUsd);
+    const job = await createEngineering({ ...base, policy, guard: applyModuleChange,
+      planner: () => assert.fail('predefined planner was called'),
+      model: { id: 'range-simulation', instruction: 'Merge overlapping and adjacent integer ranges.', run: runModel },
+      verify: createContainerVerifier(policy, '/usr/bin/docker', true),
+    }).start();
+    assert.equal(job.status, 'completed', job.diagnosis);
+    assert.deepEqual(job.evidence.map((item) => item.result.tests), [1, 1, 0]);
+    assert.deepEqual(stages, [['open-author', 'analyze'], ['open-author', 'build'],
+      ['open-author', 'build'], ['open-reviewer', 'review']]);
+    assert.equal(job.calls.reduce((total, call) => total + call.input + call.output, 0), 240);
+    assert.ok(job.calls.every((call) => call.provenance === 'simulation' && call.microUsd === 0));
+    const patch = join(root, 'ranges.diff');
+    await writeFile(patch, job.review.changes);
+    await git('apply', '--check', patch);
+    assert.equal((await git('status', '--short')).stdout, '');
+  });
+}

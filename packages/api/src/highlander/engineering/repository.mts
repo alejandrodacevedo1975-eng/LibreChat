@@ -90,3 +90,25 @@ export function applyChange(policy: Policy, current: Snapshot, proposal: Change)
   ].join('\n');
   return { files: { ...current.files, [proposal.path]: lines.join('\n') }, diff };
 }
+
+/** Replace one authorized application module. Review and container checks still apply. */
+export function applyModuleChange(policy: Policy, current: Snapshot, proposal: Change) {
+  validatePolicy(policy);
+  if (proposal?.path !== policy.source || !applicationPath(proposal.path)) {
+    throw new Error('change_path_denied');
+  }
+  if (proposal.before !== current.files[policy.source]) throw new Error('change_precondition_failed');
+  if (typeof proposal.after !== 'string' || !proposal.after.endsWith('\n') ||
+      !proposal.before.endsWith('\n') || proposal.before === proposal.after ||
+      Buffer.byteLength(proposal.after) > 8192 || Buffer.byteLength(proposal.before) > 8192 ||
+      /[\x00\r]/.test(proposal.after)) throw new Error('change_outside_pilot');
+  const before = proposal.before.slice(0, -1).split('\n');
+  const after = proposal.after.slice(0, -1).split('\n');
+  const diff = [
+    'diff --git a/' + proposal.path + ' b/' + proposal.path,
+    '--- a/' + proposal.path, '+++ b/' + proposal.path,
+    `@@ -1,${before.length} +1,${after.length} @@`,
+    ...before.map((line) => '-' + line), ...after.map((line) => '+' + line), '',
+  ].join('\n');
+  return { files: { ...current.files, [policy.source]: proposal.after }, diff };
+}
