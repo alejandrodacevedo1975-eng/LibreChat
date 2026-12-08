@@ -104,10 +104,7 @@ export default memo(function AudioRecorder({
 
   const handleStopRecording = async () => {
     stopRecording();
-    /** For browser STT, clear the reference since text was already being updated */
-    if (!isExternalSTT(speechToTextEndpoint)) {
-      existingTextRef.current = '';
-    }
+    // Retain the prefix until the final browser result arrives; the next start refreshes it.
   };
 
   const renderIcon = () => {
