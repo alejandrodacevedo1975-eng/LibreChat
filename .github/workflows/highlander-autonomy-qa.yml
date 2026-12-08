@@ -1,0 +1,35 @@
+name: HIGHLANDER Autonomy QA
+on:
+  push:
+    branches: [highlander/core-orchestration]
+    paths:
+      - 'packages/api/src/highlander/autonomy/**'
+      - 'packages/api/qa/highlander-autonomy-*.node.*'
+      - 'scripts/highlander/autonomy.mjs'
+      - 'api/server/services/Highlander/**'
+      - '.github/workflows/highlander-autonomy-qa.yml'
+  pull_request:
+    paths:
+      - 'packages/api/src/highlander/autonomy/**'
+      - 'packages/api/qa/highlander-autonomy-*.node.*'
+      - 'scripts/highlander/autonomy.mjs'
+      - 'api/server/services/Highlander/**'
+      - '.github/workflows/highlander-autonomy-qa.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: >-
+          node --test --test-isolation=none
+          packages/api/qa/highlander-autonomy-*.node.*
+          packages/api/src/highlander/autonomy/memory.test.mjs
+          packages/api/src/highlander/autonomy/studio.node.cjs
