@@ -4,6 +4,7 @@ export type Call = {
   engine: string; role: Role; state: 'reserved' | 'settled';
   input: number; output: number; microUsd: number; credits: number;
   provenance?: Result['provenance'];
+  requestId?: string;
 };
 
 export type Limits = {
@@ -80,7 +81,8 @@ export function createEngineeringCore(engines: Engine[], limits: Limits, quote: 
       throw new Error('engineering_usage_outside_reservation');
     }
     Object.assign(entry, { input, output, ...estimate(selected.engine, result.usage),
-      state: 'settled', provenance: result.provenance });
+      state: 'settled', provenance: result.provenance,
+      ...(result.requestId ? { requestId: result.requestId } : {}) });
     await context.retain();
     if (typeof result.text !== 'string' || Buffer.byteLength(result.text, 'utf8') > 32_768) {
       throw new Error('engine_response_invalid');

@@ -1,6 +1,8 @@
 export type Role = 'analyze' | 'build' | 'review';
 export type Usage = { input: number; output: number };
-export type Result = { text: string; usage: Usage; provenance: 'simulation' | 'provider' };
+export type Result = {
+  text: string; usage: Usage; provenance: 'simulation' | 'provider'; requestId?: string;
+};
 export type Invoke = (prompt: string, maxOutput: number, signal: AbortSignal) => Promise<Result>;
 export type Engine = {
   id: string;
@@ -25,10 +27,11 @@ export function validateUsage(usage: Usage) {
   }
 }
 
-function decode(text: string, usage: Usage, provenance: Result['provenance']): Result {
+function decode(text: string, usage: Usage, provenance: Result['provenance'], requestId?: unknown): Result {
   if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_RESPONSE) throw new Error('engine_response_invalid');
   validateUsage(usage);
-  return { text, usage, provenance };
+  return { text, usage, provenance, ...(typeof requestId === 'string' &&
+    /^[a-zA-Z0-9_-]{1,120}$/.test(requestId) ? { requestId } : {}) };
 }
 
 async function readResponse(response: Response) {
@@ -96,7 +99,7 @@ export function createHttpEngineeringEngine({
       ? decode(data.message?.content, { input: data.prompt_eval_count, output: data.eval_count }, provenance)
       : decode(data.choices?.[0]?.message?.content, {
           input: data.usage?.prompt_tokens, output: data.usage?.completion_tokens,
-        }, provenance);
+        }, provenance, response.headers.get('x-request-id') ?? data.id);
   };
 }
 
