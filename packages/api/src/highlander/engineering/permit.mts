@@ -11,6 +11,7 @@ export type PilotPermit = {
   jobId: string; owner: string; tenant: string | null; revision: string; instructionSha256: string;
   expiresAt: number; maxMicroUsd: number; inputRate: number; outputRate: number;
   providerHardCapConfirmed: true;
+  dedicatedKeyConfirmed?: boolean;
 };
 
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');

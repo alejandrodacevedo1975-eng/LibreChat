@@ -5,11 +5,14 @@ export type Call = {
   input: number; output: number; microUsd: number; credits: number;
   provenance?: Result['provenance'];
   requestId?: string;
+  reservation?: Usage & { microUsd: number; credits: number };
+  observed?: Usage;
 };
 
 export type Limits = {
   maxCalls: number; maxTokens: number; maxMicroUsd: number; maxCredits: number;
   microUsdPerCredit: number; outputPerCall: number; allowPremium?: boolean;
+  conservative?: { inputPerCall: number; quoteInput: (prompt: string) => number };
 };
 
 type Quote = (args: {
@@ -29,6 +32,10 @@ export function createEngineeringCore(engines: Engine[], limits: Limits, quote: 
     policy.microUsdPerCredit < 1 || policy.outputPerCall < 1 || policy.outputPerCall > 4096) {
     throw new Error('engineering_limits_invalid');
   }
+  const conservative = policy.conservative && Object.freeze({ ...policy.conservative });
+  if (conservative && (!Number.isSafeInteger(conservative.inputPerCall) || conservative.inputPerCall < 1)) {
+    throw new Error('engineering_limits_invalid');
+  }
   const roster = engines.map((engine) => Object.freeze({ ...engine, roles: [...engine.roles] }));
   const priority = { open: 0, standard: 1, premium: 2 };
   const estimate = (engine: Engine, usage: Usage) => {
@@ -43,12 +50,26 @@ export function createEngineeringCore(engines: Engine[], limits: Limits, quote: 
     context.signal.throwIfAborted();
     if (context.calls.some((call) => call.state === 'reserved')) throw new Error('engineering_reservation_unresolved');
     if (context.calls.length >= policy.maxCalls) throw new Error('engineering_call_limit');
-    const allowance = { input: Buffer.byteLength(prompt, 'utf8') + 1024, output: policy.outputPerCall };
-    const totals = context.calls.reduce((sum, call) => ({
-      tokens: sum.tokens + call.input + call.output,
-      microUsd: sum.microUsd + call.microUsd,
-      credits: sum.credits + call.credits,
-    }), { tokens: 0, microUsd: 0, credits: 0 });
+    const allowance = {
+      input: conservative ? conservative.quoteInput(prompt) : Buffer.byteLength(prompt, 'utf8') + 1024,
+      output: policy.outputPerCall,
+    };
+    if (!Number.isSafeInteger(allowance.input) || allowance.input < 1 ||
+        (conservative && allowance.input > conservative.inputPerCall)) {
+      throw new Error('engineering_input_limit');
+    }
+    const totals = context.calls.reduce((sum, call) => {
+      const accounted = conservative ? call.reservation : call;
+      if (!accounted || ![accounted.input, accounted.output, accounted.microUsd, accounted.credits]
+        .every((value) => Number.isSafeInteger(value) && value >= 0)) {
+        throw new Error('engineering_ledger_invalid');
+      }
+      return {
+        tokens: sum.tokens + accounted.input + accounted.output,
+        microUsd: sum.microUsd + accounted.microUsd,
+        credits: sum.credits + accounted.credits,
+      };
+    }, { tokens: 0, microUsd: 0, credits: 0 });
     if (totals.tokens + allowance.input + allowance.output > policy.maxTokens) {
       throw new Error('engineering_token_limit');
     }
@@ -69,6 +90,9 @@ export function createEngineeringCore(engines: Engine[], limits: Limits, quote: 
     const entry: Call = {
       engine: selected.engine.id, role, state: 'reserved', ...allowance,
       microUsd: selected.microUsd, credits: selected.credits,
+      ...(conservative ? { reservation: {
+        ...allowance, microUsd: selected.microUsd, credits: selected.credits,
+      } } : {}),
     };
     context.calls.push(entry);
     await context.retain();
@@ -78,6 +102,12 @@ export function createEngineeringCore(engines: Engine[], limits: Limits, quote: 
     if (!Number.isSafeInteger(input) || !Number.isSafeInteger(output) ||
         input < 0 || output < 0 || input > allowance.input || output > allowance.output ||
         (result.provenance !== 'simulation' && result.provenance !== 'provider')) {
+      if (conservative && [input, output].every((value) => Number.isSafeInteger(value) && value >= 0)) {
+        entry.observed = { input, output };
+        entry.provenance = result.provenance;
+        if (result.requestId) entry.requestId = result.requestId;
+        await context.retain();
+      }
       throw new Error('engineering_usage_outside_reservation');
     }
     Object.assign(entry, { input, output, ...estimate(selected.engine, result.usage),

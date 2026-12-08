@@ -9,12 +9,14 @@ import finance from '../../api/server/services/Highlander/guardFinance.js';
 import { acquireLocalScheduler } from '../../packages/api/src/highlander/autonomy/lease.mts';
 import { createJobMemory } from '../../packages/api/src/highlander/autonomy/memory.mts';
 import { createEngineeringCore } from '../../packages/api/src/highlander/engineering/core.mts';
-import { createHttpEngineeringEngine } from '../../packages/api/src/highlander/engineering/engines.mts';
+import { createHttpEngineeringEngine, engineeringMessages } from '../../packages/api/src/highlander/engineering/engines.mts';
 import { createEngineeringQueue } from '../../packages/api/src/highlander/engineering/queue.mts';
 import { applyModuleChange, snapshot, validatePolicy } from '../../packages/api/src/highlander/engineering/repository.mts';
 import { createEngineering } from '../../packages/api/src/highlander/engineering/supervisor.mts';
 import { createContainerVerifier } from '../../packages/api/src/highlander/engineering/worker.mts';
 import { claimPilot, verifyPermit } from '../../packages/api/src/highlander/engineering/permit.mts';
+import { groqInputAllowance, groqPilotLimits, validateGroqPilotPricing } from '../../packages/api/src/highlander/engineering/groqFinance.mts';
+import { sendGroqOnce } from '../../packages/api/src/highlander/engineering/groqTransport.mts';
 import { prepareSimulation } from '../../packages/api/src/highlander/engineering/simulation.mts';
 
 const [action, root, first, second] = process.argv.slice(2);
@@ -127,12 +129,14 @@ async function main() {
       }
       if (permit) {
         verifyPermit(permit, item, revision);
+        if (permit.provider === 'groq') validateGroqPilotPricing(permit);
         await claimPilot(directory, permit);
       }
       const permitted = () => {
         if (!permit) return true;
         try { verifyPermit(permit, item, revision); return true; } catch { return false; }
       };
+      const strictGroq = permit?.provider === 'groq';
       const engines = replay?.engines ?? [{
         id: permit.provider + ':' + permit.model,
         tier: permit.provider === 'groq' ? 'open' : 'standard', roles: ['analyze', 'build', 'review'],
@@ -140,12 +144,22 @@ async function main() {
         invoke: createHttpEngineeringEngine({
           provider: permit.provider, model: permit.model, enabled: true, authorize: permitted,
           bearer: async () => (await readPrivate(second, 4096)).trim(),
+          ...(strictGroq ? {
+            transport: sendGroqOnce, provenance: 'provider',
+            admission: (messages, maxOutput) => groqInputAllowance(messages) <= groqPilotLimits.inputPerCall &&
+              maxOutput <= groqPilotLimits.outputPerCall,
+          } : {}),
         }),
       }];
       const memory = createJobMemory(join(root, 'jobs'));
       const run = createEngineeringCore(engines, {
-        maxCalls: 5, maxTokens: 20_000, maxMicroUsd: budget,
-        maxCredits: Math.ceil(budget / 100), microUsdPerCredit: 100, outputPerCall: 1000,
+        maxCalls: groqPilotLimits.maxCalls, maxTokens: groqPilotLimits.maxTokens,
+        maxMicroUsd: Math.min(budget, groqPilotLimits.maxMicroUsd),
+        maxCredits: Math.ceil(budget / 100), microUsdPerCredit: 100, outputPerCall: groqPilotLimits.outputPerCall,
+        ...(strictGroq ? { conservative: {
+          inputPerCall: groqPilotLimits.inputPerCall,
+          quoteInput: (prompt) => groqInputAllowance(engineeringMessages(prompt)),
+        } } : {}),
       }, finance.quoteMicroUsd);
       const core = createEngineering({
         memory, policy, read: snapshot, guard: applyModuleChange, planner: () => undefined,
