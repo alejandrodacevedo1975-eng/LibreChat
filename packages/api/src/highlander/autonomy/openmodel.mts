@@ -1,10 +1,9 @@
 import type { ProjectPlan } from './project.mjs';
 
-type ReadPlan = (input: unknown) => input is ProjectPlan;
-type Options = {
+type Options<T> = {
   enabled?: boolean;
   model?: string;
-  validate: ReadPlan;
+  validate: (input: unknown) => input is T;
   authorize?: () => boolean;
   transport?: typeof fetch;
 };
@@ -12,11 +11,11 @@ type Options = {
 const endpoint = 'http://127.0.0.1:11434/api/chat';
 const maxBytes = 32_768;
 
-export function createOllamaProjectAdapter({
-  enabled = false, model, authorize, validate, transport = fetch,
-}: Options) {
+export function createOllamaJsonAdapter<T>({
+  enabled = false, model, authorize, validate, transport = fetch, system,
+}: Options<T> & { system: string }) {
   return {
-    async plan(instruction: string, signal?: AbortSignal): Promise<ProjectPlan> {
+    async plan(instruction: string, signal?: AbortSignal): Promise<T> {
       if (!enabled || !model || !authorize?.()) throw new Error('open_model_disabled');
       if (instruction.length > 500) throw new Error('project_instruction_limit');
       const timeout = AbortSignal.timeout(5000);
@@ -27,7 +26,7 @@ export function createOllamaProjectAdapter({
         body: JSON.stringify({
           model, stream: false, format: 'json', options: { num_predict: 512 },
           messages: [
-            { role: 'system', content: 'Return a JSON project plan with title, theme (ocean, forest or plum), sections from intro/catalog/cart/calculator/services/contact, products [{name,price}], and services [string]. Return data only.' },
+            { role: 'system', content: system },
             { role: 'user', content: instruction },
           ],
         }),
@@ -56,4 +55,11 @@ export function createOllamaProjectAdapter({
       return plan;
     },
   };
+}
+
+export function createOllamaProjectAdapter(options: Options<ProjectPlan>) {
+  return createOllamaJsonAdapter({
+    ...options,
+    system: 'Return a JSON project plan with title, theme (ocean, forest or plum), sections from intro/catalog/cart/calculator/services/contact, products [{name,price}], and services [string]. Return data only.',
+  });
 }
