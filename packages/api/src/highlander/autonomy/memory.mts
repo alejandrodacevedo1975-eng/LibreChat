@@ -102,19 +102,23 @@ export function createJobMemory<T extends JobRecord>(directory: string) {
     }
   }
 
-  async function listPending() {
+  async function list() {
     await ensureDirectory();
     const jobs: T[] = [];
     for (const filename of (await readdir(root)).sort()) {
       const id = filename.slice(0, -5);
       if (filename.endsWith('.json') && jobIdPattern.test(id)) {
         const job = await load(id);
-        if (job && pending.has(job.status)) {
+        if (job) {
           jobs.push(job);
         }
       }
     }
     return jobs;
+  }
+
+  async function listPending() {
+    return (await list()).filter((job) => pending.has(job.status));
   }
 
   async function withJob<R>(id: string, callback: () => Promise<R>): Promise<R> {
@@ -142,5 +146,5 @@ export function createJobMemory<T extends JobRecord>(directory: string) {
     }
   }
 
-  return { load, save, listPending, withJob };
+  return { load, save, list, listPending, withJob };
 }

@@ -20,3 +20,13 @@ Codex queda preparado para un trabajador aislado provisto por el servidor, media
 ```sh
 node --test --test-isolation=none packages/api/qa/highlander-autonomy-*.node.* packages/api/src/highlander/autonomy/memory.test.mjs packages/api/src/highlander/autonomy/studio.node.cjs
 ```
+
+## Piloto de chat
+
+La bandera `HIGHLANDER_AUTONOMY_CHAT_ENABLED` está desactivada por defecto. Para un entorno aislado con Linux, Node.js 24, el checkout completo y `/usr/bin/flock`, configura la bandera en `true`, `HIGHLANDER_AUTONOMY_CHAT_USERS` con identificadores sintéticos permitidos y `HIGHLANDER_AUTONOMY_CHAT_DIRECTORY` con una ruta absoluta privada persistente. Usa una sola instancia sobre un sistema de archivos local con soporte de `flock`. El directorio `chat-jobs` debe conservarse entre reinicios. La exclusión del scheduler se libera al terminar el proceso y el siguiente arranque revisa los trabajos pendientes. El piloto desconoce trabajos fuera de ese directorio.
+
+Escribe `/build Mi aplicación` en el compositor del chat. El piloto genera un contador interactivo autocontenido en HTML, CSS y JavaScript con el título solicitado. La instrucción se trata como texto. QA comprueba los bytes del paquete y la lógica de su script fijo. El chat permite cancelar trabajo pendiente, revisar el último trabajo de la conversación, descargar el HTML o previsualizarlo en un iframe con origen opaco y una política CSP que admite solamente el estilo y el script fijos. La vista previa excluye recursos externos, formularios, ventanas emergentes y navegación superior. Los mensajes normales mantienen su flujo habitual.
+
+El scheduler admite un trabajo activo por usuario y tenant, tres solicitudes nuevas por minuto y usuario, hasta dos intentos por trabajo y un plazo máximo de 30 segundos. El almacenamiento del piloto admite hasta 128 trabajos. Al alcanzar ese límite, el servicio rechaza solicitudes nuevas. FINANCE fija el gasto permitido en cero. La ruta utiliza JWT, comprobación de bloqueo y lista de acceso del servidor. Una conversación se usa únicamente como clave de visualización dentro del propietario y tenant del trabajo. El chat no pasa solicitudes a Codex, Muse ni a otros proveedores.
+
+`createOfficialCodexAdapter` puede cargar `@openai/codex-sdk` en un trabajador autorizado provisto por el servidor. La opción queda desactivada por defecto. La integración de pruebas suministra un SDK simulado y verifica que una denegación de presupuesto impida incluso cargarlo. La ejecución de código arbitrario y la distribución de trabajadores entre hosts quedan fuera del piloto.

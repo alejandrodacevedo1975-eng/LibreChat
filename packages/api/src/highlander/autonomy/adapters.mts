@@ -135,3 +135,47 @@ export function createMuseAdapter(): Readonly<{
     },
   });
 }
+
+type OfficialSdk = {
+  Codex: new (options: { env: Record<string, string> }) => CodexWorker['client'];
+};
+
+type OfficialWorker = {
+  workingDirectory: string;
+  environment: Record<string, string>;
+};
+
+type OfficialOptions<Output> = Pick<CodexAdapterOptions<Output>, 'outputSchema' | 'validateOutput'> & {
+  enabled?: boolean;
+  withAuthorizedWorker?: (
+    request: { signal?: AbortSignal },
+    execute: (worker: OfficialWorker) => Promise<string>,
+  ) => Promise<string>;
+  loadSdk?: () => Promise<OfficialSdk>;
+};
+
+const sdkName = '@openai/codex-sdk';
+
+export function createOfficialCodexAdapter<Output>({
+  enabled = false,
+  withAuthorizedWorker,
+  outputSchema,
+  validateOutput,
+  loadSdk = () => import(sdkName),
+}: OfficialOptions<Output> = {}) {
+  if (!enabled || !withAuthorizedWorker) return createCodexAdapter<Output>();
+  return createCodexAdapter({
+    outputSchema,
+    validateOutput,
+    runInWorker: (request, run) => withAuthorizedWorker(request, async (worker) => {
+      request.signal?.throwIfAborted();
+      if (!isAbsolute(worker.workingDirectory)) {
+        throw adapterError('CODEX_WORKER', 'Falta la ruta absoluta del entorno aislado.');
+      }
+      const { Codex } = await loadSdk();
+      request.signal?.throwIfAborted();
+      const client = new Codex({ env: { ...worker.environment } });
+      return run({ client, workingDirectory: worker.workingDirectory });
+    }),
+  });
+}

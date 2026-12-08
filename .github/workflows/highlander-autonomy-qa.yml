@@ -7,6 +7,10 @@ on:
       - 'packages/api/qa/highlander-autonomy-*.node.*'
       - 'scripts/highlander/autonomy.mjs'
       - 'api/server/services/Highlander/**'
+      - 'api/server/routes/agents/**'
+      - 'api/server/routes/config.js'
+      - 'client/src/components/Chat/Input/HighlanderAutonomy.tsx'
+      - 'client/src/components/Chat/Input/ChatForm.tsx'
       - '.github/workflows/highlander-autonomy-qa.yml'
   pull_request:
     paths:
@@ -14,6 +18,10 @@ on:
       - 'packages/api/qa/highlander-autonomy-*.node.*'
       - 'scripts/highlander/autonomy.mjs'
       - 'api/server/services/Highlander/**'
+      - 'api/server/routes/agents/**'
+      - 'api/server/routes/config.js'
+      - 'client/src/components/Chat/Input/HighlanderAutonomy.tsx'
+      - 'client/src/components/Chat/Input/ChatForm.tsx'
       - '.github/workflows/highlander-autonomy-qa.yml'
 permissions:
   contents: read
@@ -33,3 +41,7 @@ jobs:
           packages/api/qa/highlander-autonomy-*.node.*
           packages/api/src/highlander/autonomy/memory.test.mjs
           packages/api/src/highlander/autonomy/studio.node.cjs
+      - name: Verify preview in Chrome
+        env:
+          HIGHLANDER_TEST_CHROME: /usr/bin/google-chrome
+        run: node --test --test-isolation=none packages/api/qa/highlander-autonomy-browser.mjs

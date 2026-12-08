@@ -66,3 +66,43 @@ test('el puente rechaza cancelaciones y resultados fuera del contrato', async ()
   );
   assert.equal(calls, 1);
 });
+
+test('official SDK is loaded only through the authorized worker boundary', async () => {
+  const { createOfficialCodexAdapter } = require('../src/highlander/autonomy/adapters.mts');
+  const events = [];
+  const options = {
+    outputSchema: { type: 'object' },
+    validateOutput: (value) => value?.artifact === 'verified',
+    withAuthorizedWorker: async (_request, invoke) => {
+      events.push('authorized');
+      return invoke({ workingDirectory: '/isolated', environment: { PATH: '/isolated/bin' } });
+    },
+    loadSdk: async () => {
+      events.push('loaded');
+      return {
+        Codex: class {
+          constructor(options) {
+            assert.deepEqual(options, { env: { PATH: '/isolated/bin' } });
+          }
+          startThread(options) {
+            assert.equal(options.networkAccessEnabled, false);
+            assert.equal(options.approvalPolicy, 'never');
+            return { run: async () => ({ finalResponse: '{"artifact":"verified"}' }) };
+          }
+        },
+      };
+    },
+  };
+  await assert.rejects(createOfficialCodexAdapter(options).execute({ phase: 'build' }), {
+    code: 'CODEX_DISABLED',
+  });
+  assert.deepEqual(events, []);
+  const denied = createOfficialCodexAdapter({
+    ...options, enabled: true, withAuthorizedWorker: async () => { throw new Error('budget_denied'); },
+  });
+  await assert.rejects(denied.execute({ phase: 'build' }), /budget_denied/);
+  assert.deepEqual(events, []);
+  const adapter = createOfficialCodexAdapter({ ...options, enabled: true });
+  assert.deepEqual(await adapter.execute({ phase: 'build' }), { artifact: 'verified' });
+  assert.deepEqual(events, ['authorized', 'loaded']);
+});

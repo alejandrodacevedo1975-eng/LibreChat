@@ -21,6 +21,7 @@ import {
   useSubmitMessage,
   useFocusChatEffect,
 } from '~/hooks';
+import { HighlanderAutonomy, useHighlanderAutonomy } from './HighlanderAutonomy';
 import PendingManualSkillsChips from './PendingManualSkillsChips';
 import { cn, getModelSpec, removeFocusRings } from '~/utils';
 import { useGetStartupConfig } from '~/data-provider';
@@ -161,6 +162,24 @@ const ChatForm = memo(function ChatForm({
   });
 
   const { submitMessage, submitPrompt } = useSubmitMessage();
+  const autonomy = useHighlanderAutonomy(
+    startupConfig?.highlanderAutonomyChat === true,
+    !conversationId || conversationId === Constants.NEW_CONVO ? 'new' : conversationId,
+  );
+
+  const submitChat = (data: { text: string }) => {
+    const command = /^\/build\s+([\s\S]+)$/.exec(data.text.trim());
+    if (!autonomy.available || !command) {
+      return submitMessage(data);
+    }
+    if (autonomy.start.isLoading) return;
+    autonomy.start.mutate(
+      { instruction: command[1], id: crypto.randomUUID() },
+      { onSuccess: () => {
+        if (methods.getValues('text') === data.text) methods.setValue('text', '');
+      } },
+    );
+  };
 
   const handleKeyUp = useHandleKeyUp({
     index,
@@ -233,7 +252,7 @@ const ChatForm = memo(function ChatForm({
 
   return (
     <form
-      onSubmit={methods.handleSubmit(submitMessage)}
+      onSubmit={methods.handleSubmit(submitChat)}
       className={cn(
         'mx-auto flex w-full flex-row gap-3 transition-[max-width] duration-300 sm:px-2',
         maximizeChatSpace ? 'max-w-full' : 'md:max-w-3xl xl:max-w-4xl',
@@ -246,6 +265,7 @@ const ChatForm = memo(function ChatForm({
       )}
     >
       <div className="relative flex h-full flex-1 items-stretch md:flex-col">
+        <HighlanderAutonomy key={autonomy.key + (autonomy.job?.id ?? '')} state={autonomy} />
         <div className={cn('flex w-full items-center', isRTL && 'flex-row-reverse')}>
           <Mention
             index={index}

@@ -1084,6 +1084,7 @@ export type TRumConfig = {
 export type StartupConfigContext = 'share';
 
 export type TStartupConfig = {
+  highlanderAutonomyChat?: boolean;
   appTitle: string;
   socialLogins?: string[];
   interface?: TInterfaceConfig;
