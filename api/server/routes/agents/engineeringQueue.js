@@ -21,11 +21,12 @@ const summarize = (ticket) => ticket && ({
 });
 let readEngineeringQueue;
 let readWorkerStates;
+let commandMissions;
 
 if (enabled) {
   const { createJobMemory } = require('../../../../packages/api/src/highlander/autonomy/memory.mts');
   const { acquireLocalScheduler } = require('../../../../packages/api/src/highlander/autonomy/lease.mts');
-  const { createEngineeringQueue, missionAgents } = require('../../../../packages/api/src/highlander/engineering/queue.mts');
+  const { commandMissionScope, createEngineeringQueue, missionAgents } = require('../../../../packages/api/src/highlander/engineering/queue.mts');
   const memory = createJobMemory(directory);
   const queue = createEngineeringQueue({
     directory, memory, acquireAdmission: () => acquireLocalScheduler(join(directory, '.admission')),
@@ -38,6 +39,21 @@ if (enabled) {
     ...summarize(ticket),
     mission: summarizeMission(ticket),
   }));
+  const owned = (ticket, person) => ticket.scope === commandMissionScope && ticket.mission &&
+    ticket.owner.user === person.user && ticket.owner.tenant === person.tenant;
+  commandMissions = {
+    list: async (person) => (await memory.list()).filter((ticket) => owned(ticket, person))
+      .sort((a, b) => b.createdAt - a.createdAt).map((ticket) => ({
+        ...summarize(ticket), instruction: ticket.instruction, mission: summarizeMission(ticket),
+      })),
+    submit: (person, id, instruction, agents) => !Array.isArray(agents)
+      ? { status: 400 } : queue.submit(person, id, commandMissionScope, instruction, agents),
+    cancel: async (person, id) => {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return false;
+      const ticket = await memory.load(id);
+      return !!ticket && owned(ticket, person) && queue.cancel(person, id);
+    },
+  };
   router.use((req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     if (!/^Bearer \S+$/i.test(req.get('Authorization') ?? '') || req.get('Sec-Fetch-Site') === 'cross-site') {
@@ -56,6 +72,7 @@ if (enabled) {
   router.post('/', route(async (req, res, person) => {
     if (!req.is('application/json')) return res.sendStatus(415);
     const { id, scope, instruction } = req.body ?? {};
+    if (scope === commandMissionScope) return res.sendStatus(400);
     const result = await queue.submit(person, id, scope, instruction);
     return res.status(result.status).json({ job: summarize(result.ticket) });
   }));
@@ -66,4 +83,4 @@ if (enabled) {
 }
 
 router.use((_req, res) => res.sendStatus(404));
-module.exports = { router, canQueueEngineering, readEngineeringQueue, readWorkerStates };
+module.exports = { router, canQueueEngineering, readEngineeringQueue, readWorkerStates, commandMissions };

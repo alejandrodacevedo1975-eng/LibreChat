@@ -1086,6 +1086,7 @@ export type StartupConfigContext = 'share';
 export type TStartupConfig = {
   highlanderAutonomyChat?: boolean;
   highlanderEngineeringQueue?: boolean;
+  highlanderCommand?: boolean;
   appTitle: string;
   socialLogins?: string[];
   interface?: TInterfaceConfig;

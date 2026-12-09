@@ -184,3 +184,53 @@ test('registered HTTP handlers enforce JWT, tenant, role and explicit owner deci
   assert.equal((await request('POST', 'supervisor', { body: decision })).status, 403);
   assert.equal((await request('POST', 'owner', { body: decision })).status, 200);
 });
+
+test('explicit Spanish instruction creates a zero-cost mission in the existing queue and CORE verifies it', async (t) => {
+  const { interpretCommand } = await import('../src/highlander/command/conversation.mts');
+  const { commandMissionScope, createEngineeringQueue } = await import('../src/highlander/engineering/queue.mts');
+  const { createJobMemory } = await import('../src/highlander/autonomy/memory.mts');
+  const { acquireLocalScheduler } = await import('../src/highlander/autonomy/lease.mts');
+  const { join } = await import('node:path');
+  const { mkdir } = await import('node:fs/promises');
+  const root = await directory(t);
+  const admin = join(root, 'command');
+  await mkdir(admin, { mode: 0o700 });
+  const oldEnabled = process.env.HIGHLANDER_COMMAND_ENABLED;
+  const oldDirectory = process.env.HIGHLANDER_COMMAND_DIRECTORY;
+  process.env.HIGHLANDER_COMMAND_ENABLED = 'true';
+  process.env.HIGHLANDER_COMMAND_DIRECTORY = admin;
+  t.after(() => {
+    if (oldEnabled === undefined) delete process.env.HIGHLANDER_COMMAND_ENABLED;
+    else process.env.HIGHLANDER_COMMAND_ENABLED = oldEnabled;
+    if (oldDirectory === undefined) delete process.env.HIGHLANDER_COMMAND_DIRECTORY;
+    else process.env.HIGHLANDER_COMMAND_DIRECTORY = oldDirectory;
+  });
+  const owner = { user: 'owner', tenant: 'isolated' };
+  const memory = createJobMemory(root);
+  const queue = createEngineeringQueue({ directory: root, memory,
+    authorize: (person) => person.user === owner.user && person.tenant === owner.tenant,
+    acquireAdmission: () => acquireLocalScheduler(join(root, '.admission')),
+  });
+  const draft = interpretCommand('Asigna una misión a BUILDER: Crea una página empresarial');
+  assert.equal(draft.action, 'mission');
+  assert.throws(() => interpretCommand('Asigna a GUARD: cambia los permisos'), /command_invalid/);
+  assert.throws(() => interpretCommand('Aprueba una transferencia'), /command_invalid/);
+  const proposal = interpretCommand('Propón transfers: Revisar una transferencia manual');
+  assert.equal(proposal.quoteMicroUsd, 0);
+  assert.equal(proposal.action, 'propose');
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const config = { owner, schedule: 'city', everyMinutes: 15, instruction: 'Recurring task', agents: ['builder'] };
+  assert.equal((await queue.submit(owner, id, commandMissionScope, draft.instruction, draft.agents)).status, 202);
+  const result = await tickContinuous(root, config);
+  assert.equal(result.id, id);
+  assert.equal(result.status, 'completed');
+  assert.equal(result.mission.verified, 1);
+  assert.equal(result.mission.costMicroUsd, 0);
+  assert.equal(result.mission.results[0].provenance, 'offline');
+  assert.equal((await memory.load(id)).instruction, draft.instruction);
+  assert.equal((await memory.list()).length, 1);
+  const next = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  assert.equal((await queue.submit(owner, next, commandMissionScope, draft.instruction, draft.agents)).status, 202);
+  assert.equal(await queue.cancel(owner, next), true);
+  assert.equal((await tickContinuous(root, config)).status, 'cancelled');
+});

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import financePolicy from '../../api/server/services/Highlander/guardFinance.js';
 import { acquireLocalScheduler } from '../../packages/api/src/highlander/autonomy/lease.mts';
 import { createJobMemory } from '../../packages/api/src/highlander/autonomy/memory.mts';
-import { createEngineeringQueue, missionAgents } from '../../packages/api/src/highlander/engineering/queue.mts';
+import { commandMissionScope, createEngineeringQueue, missionAgents } from '../../packages/api/src/highlander/engineering/queue.mts';
 import { createContinuousSupervisor, recurringTicket, summarizeMission } from '../../packages/api/src/highlander/engineering/continuous.mts';
 import { commandStore } from '../../packages/api/src/highlander/command/control.mts';
 import { createContinuousWorkers } from './continuous-workers.mjs';
@@ -53,7 +53,9 @@ export async function tickContinuous(directory, config, external, runNexus) {
       config, guard, finance, stopped, runNexus });
     const run = createContinuousSupervisor({ save: memory.save, stopped, guard, finance, dispatch });
     const belongs = (ticket) => Boolean(ticket.mission && authorize(ticket.owner) &&
-      ticket.instruction === config.instruction && JSON.stringify(ticket.mission.agents) === JSON.stringify(config.agents));
+      ((commandEnabled && ticket.scope === commandMissionScope) ||
+        (ticket.scope === 'new' && ticket.instruction === config.instruction &&
+          JSON.stringify(ticket.mission.agents) === JSON.stringify(config.agents))));
     // Give an unfinished occurrence precedence over a new slot.
     const pending = await queue.runNext((ticket) => run(ticket, external), undefined, belongs);
     if (pending) return { id: pending.id, status: pending.status, diagnosis: pending.diagnosis,

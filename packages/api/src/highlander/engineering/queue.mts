@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { createJobMemory } from '../autonomy/memory.mjs';
 
 export type Principal = { user: string; tenant: string | null };
+export const commandMissionScope = 'db30f020-1fa1-4ecf-8e0a-179cf6ddcd39';
 export const missionAgents = ['research', 'engineering', 'builder', 'marketing'] as const;
 export type MissionAgent = (typeof missionAgents)[number];
 export type Mission = {

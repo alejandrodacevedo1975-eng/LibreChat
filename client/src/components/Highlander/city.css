@@ -1,0 +1,44 @@
+.highlander-city {
+  color-scheme: dark;
+  width: min(1160px, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  overflow: auto;
+  color: #eef6ff;
+  background: radial-gradient(ellipse at 80% 0%, #172955 0%, transparent 45%), #080e1c;
+  border: 1px solid #334268;
+  border-radius: 24px;
+  box-shadow: 0 0 80px #09162b;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.highlander-city::backdrop { background: #020611d9; backdrop-filter: blur(5px); }
+.city-head, .city-banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.city-head p { margin: 0; color: #83e1f0; letter-spacing: .32em; font-size: .78rem; font-weight: 650; }
+.city-head h1 { color: #f4faff; font-size: clamp(2.6rem, 7vw, 4rem); line-height: 1; letter-spacing: -.06em; margin: .25rem 0; }
+.city-head span, .city-detail p, .city-panel small { color: #b2c1da; }
+.city-banner { margin: 1.4rem 0; padding: .7rem 1rem; border: 1px solid #304169; border-radius: 12px; background: #142140; }
+.city-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; }
+.city-panel { padding: 1rem; min-width: 0; border: 1px solid #283650; border-radius: 16px; background: #10192b; overflow-wrap: anywhere; }
+.city-panel h2 { margin: 0 0 .65rem; font-size: 1.12rem; font-weight: 650; }
+.city-panel h3 { font-weight: 650; margin: .75rem 0 .25rem; }
+.city-panel dl { display: grid; grid-template-columns: 1fr 1.35fr; gap: .3rem .7rem; margin: .65rem 0; }
+.city-panel dt { color: #b2c1da; }
+.city-panel dd { margin: 0; }
+.city-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .5rem; }
+.highlander-city button { border: 1px solid #3b527a; border-radius: 9px; background: #182744; padding: .5rem .7rem; color: inherit; cursor: pointer; }
+.highlander-city button:focus-visible, .highlander-city input:focus-visible, .highlander-city textarea:focus-visible { outline: 2px solid #81e3f0; outline-offset: 2px; }
+.highlander-city button:disabled { opacity: .5; cursor: default; }
+.highlander-city .city-agent { display: grid; justify-items: start; align-content: start; min-height: 90px; padding: .6rem; text-align: left; }
+.city-agent[aria-pressed="true"] { border-color: #91eaf4; background: #1a3152; }
+.city-agent strong { font-size: .76rem; letter-spacing: .05em; }
+.city-mark { font: 650 .7rem/1 system-ui, sans-serif; padding: .3rem; color: #a9d9ff; background: #243251; border-radius: 5px; margin-bottom: .25rem; }
+.city-working .city-mark, .city-active .city-mark { color: #bbfff6; background: #205859; }
+.city-pending .city-mark { color: #c4c4d3; background: #303348; }
+.city-options { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: .75rem; }
+.city-panel textarea { display: block; width: 100%; min-height: 70px; resize: vertical; background: #091223; border: 1px solid #3b527a; border-radius: 9px; padding: .5rem; margin: .3rem 0 .65rem; }
+.city-panel input[type="date"] { background: #091223; border: 1px solid #3b527a; border-radius: 8px; padding: .3rem .5rem; }
+.city-panel li, .city-decision { margin-top: .65rem; }
+.city-decision button + button, .city-panel li button { margin-left: .5rem; }
+.city-error { color: #ffacae; }
+@media (max-width: 700px) { .city-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -23,6 +23,7 @@ import {
 } from '~/hooks';
 import { EngineeringQueue, useEngineeringQueue } from './EngineeringQueue';
 import { HighlanderAutonomy, useHighlanderAutonomy } from './HighlanderAutonomy';
+import { useCommand } from '~/components/Highlander/command';
 import PendingManualSkillsChips from './PendingManualSkillsChips';
 import { cn, getModelSpec, removeFocusRings } from '~/utils';
 import { useGetStartupConfig } from '~/data-provider';
@@ -170,8 +171,24 @@ const ChatForm = memo(function ChatForm({
     scope,
   );
 
+  const command = useCommand(startupConfig?.highlanderCommand === true);
+  const [commandDenied, setCommandDenied] = useState(false);
+  const commandDraft = command.preview.data;
+
   const submitChat = (data: { text: string }) => {
     const text = data.text.trim();
+    if (/^\/command(?:\s|$)/i.test(text)) {
+      setCommandDenied(!command.available);
+      if (command.available && !command.preview.isLoading && !command.submit.isLoading) {
+        command.submit.reset();
+        command.preview.mutate(text.replace(/^\/command\s*/i, ''), {
+          onSuccess: () => {
+            if (methods.getValues('text') === data.text) methods.setValue('text', '');
+          },
+        });
+      }
+      return;
+    }
     const engineer = /^\/engineer\s+([\s\S]+)$/.exec(text);
     if (engineer && engineering.available) {
       if (!engineering.send.isLoading) engineering.send.mutate(engineer[1], {
@@ -283,6 +300,25 @@ const ChatForm = memo(function ChatForm({
     >
       <div className="relative flex h-full flex-1 items-stretch md:flex-col">
         <EngineeringQueue state={engineering} />
+        {(commandDenied || command.preview.isError || command.submit.isError) && (
+          <p className="text-sm text-text-primary" role="alert">{localize('com_ui_city_command_error')}</p>
+        )}
+        {command.submit.isSuccess && (
+          <p className="text-sm text-text-primary" role="status">{localize('com_ui_city_saved')}</p>
+        )}
+        {command.available && commandDraft && !command.preview.isLoading && (
+          <section className="w-full text-sm text-text-primary" aria-live="polite">
+            <p>COMMAND · {commandDraft.action === 'mission'
+              ? `${commandDraft.agents.join(', ').toUpperCase()} — ${commandDraft.instruction}`
+              : `${commandDraft.domain} — ${commandDraft.summary}`}</p>
+            <button type="button" className="mr-3 underline" disabled={command.submit.isLoading}
+              onClick={() => command.submit.mutate(commandDraft, { onSuccess: () => command.preview.reset() })}>
+              {localize('com_ui_city_confirm')}
+            </button>
+            <button type="button" className="underline" disabled={command.submit.isLoading}
+              onClick={() => command.preview.reset()}>{localize('com_ui_city_cancel')}</button>
+          </section>
+        )}
         <HighlanderAutonomy key={autonomy.key + (autonomy.job?.id ?? '')} state={autonomy} />
         <div className={cn('flex w-full items-center', isRTL && 'flex-row-reverse')}>
           <Mention

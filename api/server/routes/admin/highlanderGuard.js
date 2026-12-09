@@ -18,11 +18,18 @@ const commandEnabled = process.env.HIGHLANDER_COMMAND_ENABLED === 'true';
 const commandPath = process.env.HIGHLANDER_COMMAND_DIRECTORY;
 const commandOwner = process.env.HIGHLANDER_COMMAND_OWNER_ID;
 const commandTenant = process.env.HIGHLANDER_COMMAND_TENANT_ID || null;
-if (commandEnabled && commandPath && isAbsolute(commandPath) && commandOwner &&
-    Number(process.versions.node.split('.')[0]) >= 24) {
+const commandReady = commandEnabled && commandPath && isAbsolute(commandPath) && commandOwner &&
+  Number(process.versions.node.split('.')[0]) >= 24;
+function canUseHighlanderCommand(user) {
+  return !!commandReady && String(user?.id ?? user?._id ?? '') === commandOwner &&
+    (user?.tenantId == null ? null : String(user.tenantId)) === commandTenant;
+}
+if (commandReady) {
   const { commandRole, commandStore, dailyReport, domains } =
     require('../../../../packages/api/src/highlander/command/control.mts');
   const command = commandStore(commandPath);
+  const sameScope = process.env.HIGHLANDER_ENGINEERING_QUEUE_OWNER === commandOwner &&
+    (process.env.HIGHLANDER_ENGINEERING_QUEUE_TENANT || null) === commandTenant;
   const bearer = (req, res, next) => {
     if (!/^Bearer \S+$/i.test(req.get('Authorization') ?? '') || req.get('Sec-Fetch-Site') === 'cross-site') {
       return res.sendStatus(401);
@@ -48,10 +55,35 @@ if (commandEnabled && commandPath && isAbsolute(commandPath) && commandOwner &&
   router.get('/command', ...commandRoute(async (_req, res, id, role) => {
     const state = await command.view(id, role);
     const { readWorkerStates } = require('../agents/engineeringQueue');
-    const sameScope = process.env.HIGHLANDER_ENGINEERING_QUEUE_OWNER === commandOwner &&
-      (process.env.HIGHLANDER_ENGINEERING_QUEUE_TENANT || null) === commandTenant;
     return res.json({ ...state, domains, budgetMicroUsd: 0,
       workers: sameScope && readWorkerStates ? await readWorkerStates() : null });
+  }));
+  const ownerRoute = (handler) => commandRoute(async (req, res, id, role) => {
+    if (role !== 'owner' || await command.revoked(id)) return res.sendStatus(403);
+    return handler(req, res, { user: id, tenant: commandTenant });
+  });
+  router.post('/command/interpret', ...ownerRoute(async (req, res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    const { interpretCommand } = require('../../../../packages/api/src/highlander/command/conversation.mts');
+    return res.json(interpretCommand(req.body?.instruction));
+  }));
+  router.get('/command/missions', ...ownerRoute(async (_req, res, person) => {
+    const { commandMissions } = require('../agents/engineeringQueue');
+    return res.json({ missions: sameScope && commandMissions ? await commandMissions.list(person) : null });
+  }));
+  router.post('/command/missions', ...ownerRoute(async (req, res, person) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    const { commandMissions } = require('../agents/engineeringQueue');
+    if (!sameScope || !commandMissions || await command.paused()) return res.sendStatus(503);
+    const { id, instruction, agents } = req.body ?? {};
+    const result = await commandMissions.submit(person, id, instruction, agents);
+    return res.status(result.status).json({ id: result.ticket?.id });
+  }));
+  router.post('/command/missions/:id/cancel', ...ownerRoute(async (req, res, person) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    const { commandMissions } = require('../agents/engineeringQueue');
+    if (!sameScope || !commandMissions) return res.sendStatus(503);
+    return res.sendStatus(await commandMissions.cancel(person, req.params.id) ? 202 : 404);
   }));
   router.get('/command/reports/:day', ...commandRoute(async (req, res, id, role) => {
     if (role !== 'owner' || await command.revoked(id)) return res.sendStatus(403);
@@ -131,3 +163,4 @@ router.get('/engineering', async (_req, res) => {
   }
 });
 module.exports = router;
+module.exports.canUseHighlanderCommand = canUseHighlanderCommand;
