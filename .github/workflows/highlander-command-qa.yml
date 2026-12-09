@@ -20,3 +20,5 @@ jobs:
         run: |
           node --check api/server/routes/admin/highlanderGuard.js
           node --test --test-isolation=none packages/api/qa/highlander-command.node.mjs packages/api/qa/highlander-continuous.node.mjs packages/api/qa/highlander-real-workers.node.mjs
+      - name: Rehearse zero-cost activation and recovery
+        run: node scripts/highlander/rehearse-activation.mjs

@@ -1,0 +1,111 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HIGHLANDER COMMAND \u00b7 Read-only verification",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://staging.example.invalid"
+    }
+  ],
+  "security": [
+    {
+      "supervisorBearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "supervisorBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/api/admin/highlander-guard/command/supervisor/panel": {
+      "post": {
+        "operationId": "command_panel",
+        "summary": "Read Command state",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        },
+        "x-openai-isConsequential": false
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/report": {
+      "post": {
+        "operationId": "command_report",
+        "summary": "Read current UTC mission report",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        },
+        "x-openai-isConsequential": false
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/agents": {
+      "post": {
+        "operationId": "command_agents",
+        "summary": "Read agents observed in Command missions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        },
+        "x-openai-isConsequential": false
+      }
+    }
+  }
+}
