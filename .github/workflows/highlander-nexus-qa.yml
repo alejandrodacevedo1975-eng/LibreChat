@@ -1,0 +1,24 @@
+name: HIGHLANDER NEXUS Offline QA
+on:
+  push:
+    branches: [highlander/core-orchestration]
+    paths: ['scripts/highlander/nexus/**', '.github/workflows/highlander-nexus-qa.yml']
+  pull_request:
+    paths: ['scripts/highlander/nexus/**', '.github/workflows/highlander-nexus-qa.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker pull python:3.12-slim
+      - name: Verify recovered Python without network
+        run: |
+          docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --user=65532:65532 --pids-limit=32 \
+            --memory=128m --cpus=1 --volume "$PWD/scripts/highlander/nexus:/fixture:ro" \
+            --workdir=/fixture python:3.12-slim python -B -m unittest discover -v
