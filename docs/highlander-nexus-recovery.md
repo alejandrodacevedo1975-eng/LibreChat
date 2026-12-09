@@ -37,3 +37,11 @@ La preparación se realiza en el PR #6 en borrador. Quedan fuera de esta etapa c
 | `NEXUS-MATCHES/nexus_digit_engine_v4.py` | Módulo separado con dependencia de WebSocket. Fuera del alcance de las capacidades solicitadas. |
 
 Prueba local con `python -B -m unittest discover -s scripts/highlander/nexus -v`. GitHub Actions ejecuta las pruebas en un contenedor sin red. Los conectores externos y la integración de los tres módulos con CORE quedan pendientes.
+
+## Fase 9 · Misiones offline
+
+CORE admite `marketing` y `research` mediante el piloto CLI `node scripts/highlander/nexus.mjs DIRECTORIO_PRIVADO UUID FIXTURE_PRIVADO`. El JSON privado contiene `owner`, `kind`, `topic` y `fixtures`. GitHub QA muestra la forma de los fixtures. El anfitrión necesita Node.js 24, Git, flock y la imagen local `python:3.12-slim`. El contenedor tiene red desactivada, raíz y código de solo lectura, usuario sin privilegios y un espacio temporal acotado para subtítulos.
+
+Los tres módulos restaurados permanecen intactos. Content Factory adapta el contrato de Viral Analyzer para recuperar cada URL por la posición original, incluso si se repite el título. Sus etapas reutilizan los cuerpos originales de idea, razonamiento, análisis de video, búsqueda de YouTube y parseo de VTT. El IO de yt-dlp y las respuestas de modelos son simulados. Agent Reach conserva el contrato de lectura con una fuente sintética local. La investigación por Internet queda pendiente de un transporte autorizado.
+
+MEMORY retiene el plazo total, los intentos y el resultado. CORE admite dos intentos, pasa el fallo anterior al trabajador y QA comprueba la evidencia de cada misión aunque el evaluador marque éxito. GUARD fija identidad y capacidad. FINANCE admite solo gasto cero. Las decisiones de herramienta incluidas en una respuesta se almacenan como datos. OpenManus apunta a BUILDER y OpenHands a ENGINEERING mediante el registro de destinos. Ambos lanzadores siguen desactivados.

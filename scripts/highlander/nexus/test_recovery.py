@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from content_factory import analyze_with_urls
 from content_pattern_analyzer import ContentPatternAnalyzer
 from opportunity_scorer import OpportunityScorer
 from viral_analyzer import ViralAnalyzer
@@ -28,6 +29,16 @@ class RecoveryTests(unittest.TestCase):
             "structure": "LISTA_NUMERADA", "frequency": 2,
         })
         self.assertEqual(result["opportunities"][0]["type"], "structure")
+
+    def test_viral_url_survives_reranking_with_duplicate_titles(self):
+        videos = [
+            {"title": "Mismo título", "channel": "A", "url": "https://example.invalid/a", "views": 2},
+            {"title": "Mismo título", "channel": "B", "url": "https://example.invalid/b", "views": 90},
+        ]
+        rows = analyze_with_urls(videos)["analysis"]
+        self.assertEqual([(row["channel"], row["url"]) for row in rows], [
+            ("B", "https://example.invalid/b"), ("A", "https://example.invalid/a"),
+        ])
 
     def test_viral_analysis_filters_old_videos_and_scores_fresh_ones(self):
         now = datetime.now(timezone.utc)

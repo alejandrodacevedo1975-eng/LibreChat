@@ -2,9 +2,9 @@ name: HIGHLANDER NEXUS Offline QA
 on:
   push:
     branches: [highlander/core-orchestration]
-    paths: ['scripts/highlander/nexus/**', '.github/workflows/highlander-nexus-qa.yml']
+    paths: ['scripts/highlander/nexus/**', 'scripts/highlander/nexus*.mjs', 'packages/api/qa/highlander-nexus.node.mjs', 'packages/api/src/highlander/autonomy/nexus.mts', '.github/workflows/highlander-nexus-qa.yml']
   pull_request:
-    paths: ['scripts/highlander/nexus/**', '.github/workflows/highlander-nexus-qa.yml']
+    paths: ['scripts/highlander/nexus/**', 'scripts/highlander/nexus*.mjs', 'packages/api/qa/highlander-nexus.node.mjs', 'packages/api/src/highlander/autonomy/nexus.mts', '.github/workflows/highlander-nexus-qa.yml']
 permissions:
   contents: read
 jobs:
@@ -22,3 +22,10 @@ jobs:
             --security-opt=no-new-privileges --user=65532:65532 --pids-limit=32 \
             --memory=128m --cpus=1 --volume "$PWD/scripts/highlander/nexus:/fixture:ro" \
             --workdir=/fixture python:3.12-slim python -B -m unittest discover -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify CORE missions with network-isolated Python
+        env:
+          HIGHLANDER_NEXUS_CONTAINER: '1'
+        run: node --test --test-isolation=none packages/api/qa/highlander-nexus.node.mjs
