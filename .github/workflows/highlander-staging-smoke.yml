@@ -12,8 +12,6 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      HIGHLANDER_STAGING_ENV: ${{ runner.temp }}/highlander-web-stage.env
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Set private staging path
+        run: echo "HIGHLANDER_STAGING_ENV=$RUNNER_TEMP/highlander-web-stage.env" >> "$GITHUB_ENV"
       - name: Build staging image from checkout
         run: sh scripts/highlander/staging/build-image.sh
       - name: Start isolated synthetic staging
