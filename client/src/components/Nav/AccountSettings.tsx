@@ -7,6 +7,7 @@ import { useGetStartupConfig, useGetUserBalance } from '~/data-provider';
 import { useAuthContext } from '~/hooks/AuthContext';
 import { useLocalize } from '~/hooks';
 import Settings from './Settings';
+import { City } from '~/components/Highlander/City';
 import HighlanderPlans from './HighlanderPlans';
 
 function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
@@ -18,6 +19,7 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
   });
   const [showSettings, setShowSettings] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
+  const [showCity, setShowCity] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   const accountSettingsButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -90,6 +92,12 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
             {localize('com_nav_help_faq')}
           </Menu.MenuItem>
         )}
+        {isAuthenticated && startupConfig?.highlanderCommand === true && (
+          <Menu.MenuItem onClick={() => setShowCity(true)} className="select-item text-sm">
+            <GearIcon className="icon-md" aria-hidden="true" />
+            {localize('com_ui_city_open')}
+          </Menu.MenuItem>
+        )}
         <Menu.MenuItem onClick={() => setShowSettings(true)} className="select-item text-sm">
           <GearIcon className="icon-md" aria-hidden="true" />
           {localize('com_nav_settings')}
@@ -108,6 +116,9 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
         />
       )}
       {showSettings && <Settings open={showSettings} onOpenChange={setShowSettings} />}
+      {showCity && isAuthenticated && startupConfig?.highlanderCommand === true && (
+        <City onClose={() => setShowCity(false)} />
+      )}
       {showPlans && <HighlanderPlans open={showPlans} onClose={() => setShowPlans(false)} />}
     </Menu.MenuProvider>
   );

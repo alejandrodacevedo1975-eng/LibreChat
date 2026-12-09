@@ -1,0 +1,30 @@
+name: HIGHLANDER COMMAND QA
+on:
+  push:
+    branches: [highlander/core-orchestration]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate COMMAND, scheduler and worker boundaries with synthetic data
+        run: |
+          node --check api/server/routes/admin/highlanderGuard.js
+          node --test --test-isolation=none packages/api/qa/highlander-command.node.mjs packages/api/qa/highlander-continuous.node.mjs packages/api/qa/highlander-real-workers.node.mjs
+      - name: Rehearse zero-cost activation and recovery
+        run: node scripts/highlander/rehearse-activation.mjs
+      - name: Verify private gateway over loopback
+        run: node --test packages/api/qa/highlander-gateway.node.mjs
+      - name: Validate isolated staging topology
+        run: |
+          node scripts/highlander/staging/make-env.mjs "$RUNNER_TEMP/highlander-staging.env"
+          HIGHLANDER_STAGING_ENV="$RUNNER_TEMP/highlander-staging.env" docker compose -f scripts/highlander/staging/compose.yaml config --quiet

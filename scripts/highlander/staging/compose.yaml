@@ -1,0 +1,48 @@
+name: highlander-command-staging
+services:
+  app:
+    image: highlander-command-staging:local
+    pull_policy: never
+    env_file: ${HIGHLANDER_STAGING_ENV:?use a newly generated staging-only file}
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3080'
+      MONGO_URI: mongodb://mongo:27017/highlander_command_staging
+      DOMAIN_CLIENT: http://127.0.0.1:13080
+      DOMAIN_SERVER: http://127.0.0.1:13080
+      SEARCH: 'false'
+      RAILWAY_VOLUME_MOUNT_PATH: ''
+      HIGHLANDER_COMMAND_DIRECTORY: /var/lib/highlander/command
+      HIGHLANDER_ENGINEERING_QUEUE_DIRECTORY: /var/lib/highlander/queue
+      HIGHLANDER_COMMAND_SUPERVISOR_GRANT: /var/lib/highlander/command/supervisor-grant.json
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -d -m 0700 -o node -g node /var/lib/highlander/command /var/lib/highlander/queue
+        exec /usr/local/bin/highlander-storage-start npm run backend
+    ports:
+      - '127.0.0.1:13080:3080'
+    volumes:
+      - command-state:/var/lib/highlander
+    networks: [isolated]
+    depends_on:
+      mongo:
+        condition: service_healthy
+  mongo:
+    image: mongo:8.0.20@sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef
+    pull_policy: never
+    tmpfs:
+      - /data/db:rw,nosuid,nodev,size=1024m
+      - /data/configdb:rw,nosuid,nodev,size=64m
+    networks: [isolated]
+    healthcheck:
+      test: ['CMD-SHELL', 'mongosh --quiet --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"']
+      interval: 5s
+      timeout: 4s
+      retries: 15
+networks:
+  isolated:
+    internal: true
+volumes:
+  command-state:

@@ -1,0 +1,40 @@
+name: HIGHLANDER Engineering QA
+on:
+  push:
+    branches: [highlander/core-orchestration]
+    paths:
+      - 'packages/api/src/highlander/engineering/**'
+      - 'packages/api/src/highlander/autonomy/**'
+      - 'packages/api/qa/highlander-engineering.node.mjs'
+      - 'scripts/highlander/engineering.mjs'
+      - 'scripts/highlander/staging.mjs'
+      - 'packages/api/qa/highlander-staging.node.mjs'
+      - '.github/workflows/highlander-engineering-qa.yml'
+  pull_request:
+    paths:
+      - 'packages/api/src/highlander/engineering/**'
+      - 'packages/api/src/highlander/autonomy/**'
+      - 'packages/api/qa/highlander-engineering.node.mjs'
+      - 'scripts/highlander/engineering.mjs'
+      - 'scripts/highlander/staging.mjs'
+      - 'packages/api/qa/highlander-staging.node.mjs'
+      - '.github/workflows/highlander-engineering-qa.yml'
+permissions:
+  contents: read
+jobs:
+  engineering:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage trusted worker image
+        run: docker pull node:24-bookworm-slim
+      - name: Validate engineering and repair a synthetic Git repository
+        env:
+          HIGHLANDER_ENGINEERING_CONTAINER: '1'
+        run: node --test --test-isolation=none packages/api/qa/highlander-engineering.node.mjs packages/api/qa/highlander-staging.node.mjs

@@ -1,0 +1,38 @@
+name: HIGHLANDER Staging Smoke
+on:
+  push:
+    branches: [highlander/core-orchestration]
+    paths:
+      - '.github/workflows/highlander-staging-smoke.yml'
+      - 'scripts/highlander/staging/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Set private staging path
+        run: echo "HIGHLANDER_STAGING_ENV=$RUNNER_TEMP/highlander-web-stage.env" >> "$GITHUB_ENV"
+      - name: Build staging image from checkout
+        run: sh scripts/highlander/staging/build-image.sh
+      - name: Start isolated synthetic staging
+        run: |
+          node scripts/highlander/staging/make-env.mjs "$HIGHLANDER_STAGING_ENV"
+          docker pull mongo:8.0.20@sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef
+          docker compose -f scripts/highlander/staging/compose.yaml up -d --wait
+      - name: Verify synthetic registration and session
+        run: HIGHLANDER_STAGING_INTERNAL_SMOKE=true node scripts/highlander/staging/smoke.mjs
+      - name: Destroy only CI staging
+        if: always()
+        run: |
+          if test -f "$HIGHLANDER_STAGING_ENV"; then
+            docker compose -f scripts/highlander/staging/compose.yaml down -v
+          fi

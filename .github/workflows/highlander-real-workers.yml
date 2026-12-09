@@ -1,0 +1,33 @@
+name: HIGHLANDER Real Worker Dependency QA
+on:
+  push:
+    branches: [highlander/core-orchestration]
+    paths: ['scripts/highlander/real-workers/**', 'packages/api/qa/highlander-real-workers.node.mjs', '.github/workflows/highlander-real-workers.yml']
+  pull_request:
+    paths: ['scripts/highlander/real-workers/**', 'packages/api/qa/highlander-real-workers.node.mjs', '.github/workflows/highlander-real-workers.yml']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [openmanus, openhands, agent-reach]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test --test-isolation=none packages/api/qa/highlander-real-workers.node.mjs
+      - name: Build verified dependency profile
+        env:
+          WORKER: ${{ matrix.worker }}
+        run: docker build --target "$WORKER" --build-arg "WORKER=$WORKER" -t "highlander-profile-$WORKER" scripts/highlander/real-workers
+      - name: Run offline compatibility probe
+        env:
+          WORKER: ${{ matrix.worker }}
+        run: node scripts/highlander/real-workers/probe.mjs "$WORKER"

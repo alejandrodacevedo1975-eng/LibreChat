@@ -1,0 +1,54 @@
+name: HIGHLANDER Groq Offline Preflight
+on:
+  push:
+    branches: [highlander/core-orchestration]
+    paths:
+      - '.github/workflows/highlander-groq-preflight.yml'
+      - 'scripts/highlander/**'
+      - 'packages/api/src/highlander/engineering/**'
+      - 'packages/api/qa/highlander-groq.node.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/highlander-groq-preflight.yml'
+      - 'scripts/highlander/**'
+      - 'packages/api/src/highlander/engineering/**'
+      - 'packages/api/qa/highlander-groq.node.mjs'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify Docker and stage the isolated worker image
+        run: |
+          docker version --format '{{.Server.Version}}'
+          docker pull node:24-bookworm-slim
+      - name: Verify worker isolation with a synthetic canary
+        env:
+          HIGHLANDER_NOT_A_SECRET: synthetic-canary
+        run: |
+          docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --user=65532:65532 --pids-limit=64 \
+            --memory=256m --cpus=1 --entrypoint=/usr/bin/timeout node:24-bookworm-slim 8s \
+            node --input-type=module -e '
+              import assert from "node:assert/strict";
+              import { existsSync, writeFileSync } from "node:fs";
+              import { networkInterfaces } from "node:os";
+              assert.equal(process.getuid(), 65532);
+              assert.equal(process.env.HIGHLANDER_NOT_A_SECRET, undefined);
+              assert.equal(existsSync("/var/run/docker.sock"), false);
+              assert.ok(Object.values(networkInterfaces()).flat().every((item) => item.internal));
+              assert.throws(() => writeFileSync("/isolation-canary", "x"), (error) =>
+                ["EROFS", "EACCES"].includes(error.code));
+            '
+      - name: Verify synthetic Git baseline and deny unapproved trial
+        env:
+          HIGHLANDER_ENGINEERING_CONTAINER: '1'
+        run: node --test --test-isolation=none packages/api/qa/highlander-staging.node.mjs packages/api/qa/highlander-groq.node.mjs
