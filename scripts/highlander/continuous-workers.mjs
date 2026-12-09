@@ -6,7 +6,7 @@ import { applyChange, snapshot, validatePolicy } from '../../packages/api/src/hi
 import { createContainerVerifier } from '../../packages/api/src/highlander/engineering/worker.mts';
 import { createJobMemory } from '../../packages/api/src/highlander/autonomy/memory.mts';
 import { join } from 'node:path';
-import { requireWorkerProfile } from '../../packages/api/src/highlander/engineering/workerProfiles.mts';
+import { createMissionTransport, requireWorkerProfile } from '../../packages/api/src/highlander/engineering/workerProfiles.mts';
 import { runNexusContainer } from './nexus-worker.mjs';
 
 const stepId = (id, attempt) => {
@@ -15,14 +15,17 @@ const stepId = (id, attempt) => {
     '-8' + hex.slice(17, 20) + '-' + hex.slice(20, 32);
 };
 
-export function createContinuousWorkers({ directory, config, guard, finance, stopped, runNexus = runNexusContainer }) {
+export function createContinuousWorkers({ directory, config, guard, finance, stopped, workerPolicy, runNexus = runNexusContainer }) {
   const engineering = config.engineering;
   if (engineering) validatePolicy(engineering);
+  const transport = workerPolicy ? createMissionTransport(workerPolicy) : null;
 
   return async (agent, ticket, attempt, signal) => {
     signal.throwIfAborted();
     if (!guard(ticket.owner, agent) || !finance()) throw new Error('continuous_worker_denied');
-    requireWorkerProfile(agent, config.externalWorkers?.[agent]);
+    const worker = config.externalWorkers?.[agent];
+    if (worker !== undefined && transport) return transport(worker, agent, ticket, attempt, signal);
+    requireWorkerProfile(agent, worker);
     const prior = (ticket.mission?.results ?? []).map((result) => result.evidence).join(' ');
     if (agent === 'builder') {
       const plan = interpret((ticket.instruction + ' ' + prior).slice(0, 500));

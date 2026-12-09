@@ -1,0 +1,22 @@
+name: HIGHLANDER COMMAND QA
+on:
+  push:
+    branches: [highlander/core-orchestration]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate COMMAND, scheduler and worker boundaries with synthetic data
+        run: |
+          node --check api/server/routes/admin/highlanderGuard.js
+          node --test --test-isolation=none packages/api/qa/highlander-command.node.mjs packages/api/qa/highlander-continuous.node.mjs packages/api/qa/highlander-real-workers.node.mjs

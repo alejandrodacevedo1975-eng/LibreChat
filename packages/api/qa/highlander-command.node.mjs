@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+
+import * as control from '../src/highlander/command/control.mts';
+
+import { commandRole, commandStore, dailyReport } from '../src/highlander/command/control.mts';
+import { createMissionTransport, workerBindings } from '../src/highlander/engineering/workerProfiles.mts';
+import { tickContinuous } from '../../../scripts/highlander/continuous.mjs';
+
+async function directory(t) {
+  const dir = await mkdtemp('/tmp/highlander-command-');
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('roles, approvals, audit and revocation survive reopening the private store', async (t) => {
+  const dir = await directory(t);
+  const command = commandStore(dir);
+  assert.equal(commandRole('owner', 'owner', 'supervisor', 'agent'), 'owner');
+  assert.equal(commandRole('other', 'owner', 'supervisor', 'agent'), undefined);
+  assert.equal(commandRole('both', 'owner', 'both', 'both'), undefined);
+  const proposal = { action: 'propose', domain: 'transfers', summary: 'Revisión manual', quoteMicroUsd: 0 };
+  await assert.rejects(command.mutate('agent', 'agent', proposal), /command_denied/);
+  await assert.rejects(command.mutate('supervisor', 'supervisor', { ...proposal, quoteMicroUsd: 1 }), /budget_denied/);
+  const item = await command.mutate('supervisor', 'supervisor', proposal);
+  await assert.rejects(command.mutate('supervisor', 'supervisor', { action: 'decide', id: item.id, approved: true }), /command_denied/);
+  assert.deepEqual(await command.view('supervisor', 'supervisor'), { paused: false, pending: 1 });
+  await command.mutate('owner', 'owner', { action: 'decide', id: item.id, approved: true });
+  await assert.rejects(command.mutate('owner', 'owner', { action: 'decide', id: item.id, approved: true }), /command_invalid/);
+  await command.mutate('owner', 'owner', { action: 'revoke', id: 'supervisor' });
+  const reopened = commandStore(dir);
+  await assert.rejects(reopened.view('supervisor', 'supervisor'), /command_denied/);
+  const view = await reopened.view('owner', 'owner');
+  assert.equal(view.decisions[0].status, 'approved');
+  assert.deepEqual(view.audit.map((event) => event.action), ['propose', 'decide', 'revoke']);
+});
+
+test('emergency pause stops the actual continuous scheduler before mission admission', async (t) => {
+  const dir = await directory(t);
+  const command = commandStore(dir);
+  const previous = [process.env.HIGHLANDER_COMMAND_ENABLED, process.env.HIGHLANDER_COMMAND_DIRECTORY];
+  process.env.HIGHLANDER_COMMAND_ENABLED = 'true';
+  process.env.HIGHLANDER_COMMAND_DIRECTORY = dir;
+  t.after(() => {
+    for (const [index, key] of ['HIGHLANDER_COMMAND_ENABLED', 'HIGHLANDER_COMMAND_DIRECTORY'].entries()) {
+      if (previous[index] === undefined) delete process.env[key];
+      else process.env[key] = previous[index];
+    }
+  });
+  await command.mutate('owner', 'owner', { action: 'pause', paused: true });
+  const result = await tickContinuous(dir, { owner: { user: 'owner', tenant: 'isolated' }, agents: ['builder'] });
+  assert.deepEqual(result, { status: 'command_paused' });
+});
+
+test('daily UTC report separates known missions from metrics with no source', () => {
+  const createdAt = Date.parse('2026-12-09T00:00:00Z');
+  const owner = { user: 'owner', tenant: null };
+  const result = dailyReport('2026-12-09', [
+    { createdAt, owner, status: 'failed' },
+    { createdAt: createdAt + 1, owner, status: 'completed' },
+    { createdAt: createdAt - 1, owner, status: 'failed' },
+  ]);
+  assert.equal(result.missions, 2);
+  assert.equal(result.missionUsers, 1);
+  assert.equal(result.failedMissions, 1);
+  assert.equal(result.revenuesMicroUsd, null);
+  assert.equal(dailyReport('2026-12-09').missions, null);
+  assert.throws(() => dailyReport('2026-02-30'), /command_invalid/);
+});
+
+test('worker contracts bind receipt to ticket and attempt, enforce finance and delegate verification', async () => {
+  const ticket = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', instruction: 'Build a local example', owner: {} };
+  let finance = true;
+  let altered = false;
+  let calls = 0;
+  let checks = 0;
+  const transport = createMissionTransport({
+    authorize: () => true, finance: () => finance,
+    exchange: async (request) => {
+      calls++;
+      assert.equal(request.budgetMicroUsd, 0);
+      assert.equal('owner' in request, false);
+      return { ...request, attempt: altered ? 2 : request.attempt, costMicroUsd: 0, artifactDigest: 'a'.repeat(64) };
+    },
+    verify: async (receipt) => {
+      checks++;
+      assert.equal('instruction' in receipt, false);
+      return true;
+    },
+  });
+  const signal = new AbortController().signal;
+  for (const [worker, agent] of Object.entries(workerBindings)) {
+    assert.equal((await transport(worker, agent, ticket, 1, signal)).verified, true);
+  }
+  altered = true;
+  await assert.rejects(transport('openhands', 'engineering', ticket, 1, signal), /blocked/);
+  finance = false;
+  await assert.rejects(transport('openhands', 'engineering', ticket, 1, signal), /blocked/);
+  assert.equal(calls, 4);
+  assert.equal(checks, 3);
+});
+
+test('a non-responsive transport releases the scheduler on cancellation', async () => {
+  const controller = new AbortController();
+  const transport = createMissionTransport({
+    authorize: () => true, finance: () => true,
+    exchange: () => new Promise(() => {}),
+    verify: async () => { throw new Error('unexpected verification'); },
+  });
+  const pending = transport('openmanus', 'builder',
+    { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', owner: {}, instruction: 'Build' }, 1, controller.signal);
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
+test('registered HTTP handlers enforce JWT, tenant, role and explicit owner decisions', async (t) => {
+  const path = await directory(t);
+  const routes = new Map();
+  const router = {
+    use() {},
+    get: (name, ...handlers) => routes.set('GET ' + name, handlers),
+    post: (name, ...handlers) => routes.set('POST ' + name, handlers),
+  };
+  const source = await readFile(new URL('../../../api/server/routes/admin/highlanderGuard.js', import.meta.url), 'utf8');
+  const middleware = (_req, _res, next) => next();
+  const stubs = {
+    express: { Router: () => router },
+    '@librechat/data-schemas': { SystemCapabilities: { ACCESS_ADMIN: 1 } },
+    '~/server/middleware': {
+      checkBan: middleware,
+      requireJwtAuth: (req, res, next) => req.user ? next() : res.sendStatus(401),
+    },
+    '~/server/middleware/roles/capabilities': { requireCapability: () => middleware },
+    '~/server/services/Highlander/securityRuntime': {},
+    '~/server/services/Highlander/providerCostRuntime': {},
+    '~/server/services/Highlander/usageRuntime': {},
+    '~/server/services/Highlander/securityMonitor': {},
+    '../agents/engineeringQueue': {},
+    '../../../../packages/api/src/highlander/command/control.mts': control,
+  };
+  vm.runInNewContext(source, {
+    process: { versions: process.versions, env: {
+      HIGHLANDER_COMMAND_ENABLED: 'true',
+      HIGHLANDER_COMMAND_DIRECTORY: path,
+      HIGHLANDER_COMMAND_OWNER_ID: 'owner',
+      HIGHLANDER_COMMAND_TENANT_ID: 'test',
+      HIGHLANDER_COMMAND_SUPERVISOR_IDS: 'supervisor',
+      HIGHLANDER_COMMAND_AGENT_IDS: 'agent',
+    } },
+    module: {},
+    require: (name) => stubs[name] ?? (
+      name === 'node:fs/promises' || name === 'node:path' ? process.getBuiltinModule(name) : assert.fail(name)
+    ),
+  });
+  async function request(method, id, { tenant = 'test', bearer = 'Bearer test', body } = {}) {
+    const req = {
+      user: id ? { id, tenantId: tenant } : undefined,
+      get: (name) => name === 'Authorization' ? bearer : undefined,
+      is: (type) => type === 'application/json',
+      body,
+    };
+    const res = {
+      sendStatus: (status) => ({ status }),
+      json: (value) => ({ status: 200, value }),
+    };
+    const handlers = routes.get(method + ' /command');
+    const next = () => handlers.shift()(req, res, next);
+    const original = [...handlers];
+    try { return await next(); }
+    finally { routes.set(method + ' /command', original); }
+  }
+  assert.equal((await request('GET', 'supervisor', { bearer: '' })).status, 401);
+  assert.equal((await request('GET', null)).status, 401);
+  assert.equal((await request('GET', 'supervisor', { tenant: 'other' })).status, 403);
+  assert.equal((await request('GET', 'other')).status, 403);
+  assert.equal((await request('GET', 'agent')).status, 403);
+  const output = await request('POST', 'supervisor', {
+    body: { action: 'propose', domain: 'marketing', summary: 'Review a campaign', quoteMicroUsd: 0 },
+  });
+  assert.equal(output.status, 200);
+  const decision = { action: 'decide', id: output.value.id, approved: true };
+  assert.equal((await request('POST', 'supervisor', { body: decision })).status, 403);
+  assert.equal((await request('POST', 'owner', { body: decision })).status, 200);
+});

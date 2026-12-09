@@ -7,6 +7,7 @@ import { acquireLocalScheduler } from '../../packages/api/src/highlander/autonom
 import { createJobMemory } from '../../packages/api/src/highlander/autonomy/memory.mts';
 import { createEngineeringQueue, missionAgents } from '../../packages/api/src/highlander/engineering/queue.mts';
 import { createContinuousSupervisor, recurringTicket, summarizeMission } from '../../packages/api/src/highlander/engineering/continuous.mts';
+import { commandStore } from '../../packages/api/src/highlander/command/control.mts';
 import { createContinuousWorkers } from './continuous-workers.mjs';
 
 async function readConfig(path) {
@@ -30,6 +31,10 @@ export async function tickContinuous(directory, config, external, runNexus) {
       config.agents.some((agent) => !missionAgents.includes(agent))) {
     throw new Error('continuous_config_invalid');
   }
+  const commandEnabled = process.env.HIGHLANDER_COMMAND_ENABLED === 'true';
+  const command = commandEnabled ? commandStore(process.env.HIGHLANDER_COMMAND_DIRECTORY ?? '') : null;
+  const halted = async () => command ? await command.paused() || await command.revoked(config.owner.user) : false;
+  if (await halted()) return { status: 'command_paused' };
   const id = recurringTicket(config.schedule, config.everyMinutes, Date.now());
   const authorize = (owner) => owner.user === config.owner.user && owner.tenant === config.owner.tenant;
   const guard = (owner, agent) => authorize(owner) && config.agents.includes(agent);
@@ -43,9 +48,10 @@ export async function tickContinuous(directory, config, external, runNexus) {
       directory, memory, authorize,
       acquireAdmission: () => acquireLocalScheduler(join(directory, '.admission')),
     });
+    const stopped = async (id) => await halted() || await queue.stopped(id);
     const dispatch = createContinuousWorkers({ directory: join(directory, 'continuous-jobs'),
-      config, guard, finance, stopped: queue.stopped, runNexus });
-    const run = createContinuousSupervisor({ save: memory.save, stopped: queue.stopped, guard, finance, dispatch });
+      config, guard, finance, stopped, runNexus });
+    const run = createContinuousSupervisor({ save: memory.save, stopped, guard, finance, dispatch });
     const belongs = (ticket) => Boolean(ticket.mission && authorize(ticket.owner) &&
       ticket.instruction === config.instruction && JSON.stringify(ticket.mission.agents) === JSON.stringify(config.agents));
     // Give an unfinished occurrence precedence over a new slot.
@@ -53,6 +59,7 @@ export async function tickContinuous(directory, config, external, runNexus) {
     if (pending) return { id: pending.id, status: pending.status, diagnosis: pending.diagnosis,
       mission: summarizeMission(pending) };
     if (external?.aborted) return null;
+    if (await halted()) return { status: 'command_paused' };
     const submission = await queue.submit(config.owner, id, 'new', config.instruction, config.agents);
     if (submission.status !== 202) return { status: 'admission_denied', code: submission.status };
     const result = await queue.runNext((ticket) => run(ticket, external), id, belongs);

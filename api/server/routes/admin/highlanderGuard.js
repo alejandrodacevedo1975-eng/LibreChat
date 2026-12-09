@@ -2,7 +2,7 @@ const express = require('express');
 const { lstat } = require('node:fs/promises');
 const { isAbsolute } = require('node:path');
 const { SystemCapabilities } = require('@librechat/data-schemas');
-const { requireJwtAuth } = require('~/server/middleware');
+const { requireJwtAuth, checkBan } = require('~/server/middleware');
 const { requireCapability } = require('~/server/middleware/roles/capabilities');
 const { monitor } = require('~/server/services/Highlander/securityRuntime');
 const { providerCostMonitor } = require('~/server/services/Highlander/providerCostRuntime');
@@ -14,6 +14,78 @@ router.use((_req, res, next) => {
   res.setHeader('Cache-Control', 'private, no-store');
   return next();
 });
+const commandEnabled = process.env.HIGHLANDER_COMMAND_ENABLED === 'true';
+const commandPath = process.env.HIGHLANDER_COMMAND_DIRECTORY;
+const commandOwner = process.env.HIGHLANDER_COMMAND_OWNER_ID;
+const commandTenant = process.env.HIGHLANDER_COMMAND_TENANT_ID || null;
+if (commandEnabled && commandPath && isAbsolute(commandPath) && commandOwner &&
+    Number(process.versions.node.split('.')[0]) >= 24) {
+  const { commandRole, commandStore, dailyReport, domains } =
+    require('../../../../packages/api/src/highlander/command/control.mts');
+  const command = commandStore(commandPath);
+  const bearer = (req, res, next) => {
+    if (!/^Bearer \S+$/i.test(req.get('Authorization') ?? '') || req.get('Sec-Fetch-Site') === 'cross-site') {
+      return res.sendStatus(401);
+    }
+    return next();
+  };
+  const commandRoute = (handler) => [bearer, requireJwtAuth, checkBan, async (req, res) => {
+    const id = String(req.user?.id ?? req.user?._id ?? '');
+    const tenant = req.user?.tenantId == null ? null : String(req.user.tenantId);
+    const role = commandRole(id, commandOwner, process.env.HIGHLANDER_COMMAND_SUPERVISOR_IDS ?? '',
+      process.env.HIGHLANDER_COMMAND_AGENT_IDS ?? '');
+    if (tenant !== commandTenant || !role) return res.sendStatus(403);
+    try {
+      return await handler(req, res, id, role);
+    } catch (error) {
+      const status = {
+        command_invalid: 400, command_denied: 403, command_budget_denied: 403,
+        command_inbox_full: 409, command_store_full: 409, autonomy_scheduler_locked: 409,
+      };
+      return res.sendStatus(Object.hasOwn(status, error.message) ? status[error.message] : 503);
+    }
+  }];
+  router.get('/command', ...commandRoute(async (_req, res, id, role) => {
+    const state = await command.view(id, role);
+    const { readWorkerStates } = require('../agents/engineeringQueue');
+    const sameScope = process.env.HIGHLANDER_ENGINEERING_QUEUE_OWNER === commandOwner &&
+      (process.env.HIGHLANDER_ENGINEERING_QUEUE_TENANT || null) === commandTenant;
+    return res.json({ ...state, domains, budgetMicroUsd: 0,
+      workers: sameScope && readWorkerStates ? await readWorkerStates() : null });
+  }));
+  router.get('/command/reports/:day', ...commandRoute(async (req, res, id, role) => {
+    if (role !== 'owner' || await command.revoked(id)) return res.sendStatus(403);
+    const queuePath = process.env.HIGHLANDER_ENGINEERING_QUEUE_DIRECTORY;
+    const sameOwner = process.env.HIGHLANDER_ENGINEERING_QUEUE_OWNER === id &&
+      (process.env.HIGHLANDER_ENGINEERING_QUEUE_TENANT || null) === commandTenant;
+    const { createJobMemory } = require('../../../../packages/api/src/highlander/autonomy/memory.mts');
+    const enabled = process.env.HIGHLANDER_ENGINEERING_QUEUE_ENABLED === 'true';
+    const tickets = enabled && sameOwner && queuePath && isAbsolute(queuePath)
+      ? (await createJobMemory(queuePath).list()).filter((job) =>
+        job.owner?.user === id && job.owner?.tenant === commandTenant)
+      : undefined;
+    const report = dailyReport(req.params.day, tickets);
+    const operator = isSecurityOperator(req.user, process.env.HIGHLANDER_SECURITY_OPERATOR_IDS);
+    const usage = operator && process.env.HIGHLANDER_USAGE_MONITOR === 'true' ? usageMonitor.snapshot() : null;
+    const costs = operator && process.env.HIGHLANDER_PROVIDER_COST_MONITOR === 'true'
+      ? providerCostMonitor.snapshot() : null;
+    const security = operator && process.env.HIGHLANDER_SECURITY_MONITOR === 'true' ? monitor.snapshot() : null;
+    return res.json({ ...report, observations: {
+      usage: usage?.dayUtc === report.day ? {
+        scope: 'process', durable: false, coverage: usage.coverage,
+        providers: usage.providerUsage, observedUsers: usage.rows.length,
+        missingEntries: usage.missingEntries, droppedObservations: usage.droppedObservations,
+      } : null,
+      providerCosts: costs?.dayUtc === report.day ? costs : null,
+      securityWindow: security?.windowStart?.slice(0, 10) === report.day ? security : null,
+    } });
+  }));
+  router.post('/command', ...commandRoute(async (req, res, id, role) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    return res.json(await command.mutate(id, role, req.body));
+  }));
+}
+
 router.use(requireJwtAuth, requireCapability(SystemCapabilities.ACCESS_ADMIN), (req, res, next) => {
   if (!isSecurityOperator(req.user, process.env.HIGHLANDER_SECURITY_OPERATOR_IDS)) {
     return res.sendStatus(403);
