@@ -28,9 +28,8 @@ jobs:
           node scripts/highlander/staging/make-env.mjs "$HIGHLANDER_STAGING_ENV"
           docker pull mongo:8.0.20@sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef
           docker compose -f scripts/highlander/staging/compose.yaml up -d --wait
-          curl --fail --retry 25 --retry-connrefused --retry-delay 2 --max-time 5 http://127.0.0.1:13080/health
       - name: Verify synthetic registration and session
-        run: node scripts/highlander/staging/smoke.mjs
+        run: HIGHLANDER_STAGING_INTERNAL_SMOKE=true node scripts/highlander/staging/smoke.mjs
       - name: Destroy only CI staging
         if: always()
         run: |
