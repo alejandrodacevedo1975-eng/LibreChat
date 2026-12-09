@@ -48,10 +48,11 @@ router.get('/engineering', async (_req, res) => {
     if (!(await lstat(directory)).isDirectory()) return res.sendStatus(503);
     const { createJobMemory } = require('../../../../packages/api/src/highlander/autonomy/memory.mts');
     const { summarizeEngineering } = require('../../../../packages/api/src/highlander/engineering/report.mts');
-    const { readEngineeringQueue } = require('../agents/engineeringQueue');
+    const { readEngineeringQueue, readWorkerStates } = require('../agents/engineeringQueue');
     return res.json({
       jobs: summarizeEngineering(await createJobMemory(directory).list()),
       queue: readEngineeringQueue ? await readEngineeringQueue() : [],
+      workers: readWorkerStates ? await readWorkerStates() : [],
     });
   } catch {
     return res.sendStatus(503);

@@ -60,7 +60,12 @@ export function createContinuousSupervisor(options: Options) {
       try {
         signal.throwIfAborted();
         result = await options.dispatch(agent, ticket, mission.stepAttempts, signal);
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && ['continuous_external_worker_blocked', 'continuous_worker_profile_invalid'].includes(error.message)) {
+          event('interrupted');
+          await options.save(ticket);
+          return { status: 'failed' as const, diagnosis: error.message };
+        }
         // A failed worker can consume at most one correction attempt.
       } finally {
         clearInterval(poll);

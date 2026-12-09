@@ -6,6 +6,7 @@ import { applyChange, snapshot, validatePolicy } from '../../packages/api/src/hi
 import { createContainerVerifier } from '../../packages/api/src/highlander/engineering/worker.mts';
 import { createJobMemory } from '../../packages/api/src/highlander/autonomy/memory.mts';
 import { join } from 'node:path';
+import { requireWorkerProfile } from '../../packages/api/src/highlander/engineering/workerProfiles.mts';
 import { runNexusContainer } from './nexus-worker.mjs';
 
 const stepId = (id, attempt) => {
@@ -21,6 +22,7 @@ export function createContinuousWorkers({ directory, config, guard, finance, sto
   return async (agent, ticket, attempt, signal) => {
     signal.throwIfAborted();
     if (!guard(ticket.owner, agent) || !finance()) throw new Error('continuous_worker_denied');
+    requireWorkerProfile(agent, config.externalWorkers?.[agent]);
     const prior = (ticket.mission?.results ?? []).map((result) => result.evidence).join(' ');
     if (agent === 'builder') {
       const plan = interpret((ticket.instruction + ' ' + prior).slice(0, 500));

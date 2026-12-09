@@ -20,17 +20,20 @@ const summarize = (ticket) => ticket && ({
     ? ticket.diagnosis : undefined,
 });
 let readEngineeringQueue;
+let readWorkerStates;
 
 if (enabled) {
   const { createJobMemory } = require('../../../../packages/api/src/highlander/autonomy/memory.mts');
   const { acquireLocalScheduler } = require('../../../../packages/api/src/highlander/autonomy/lease.mts');
-  const { createEngineeringQueue } = require('../../../../packages/api/src/highlander/engineering/queue.mts');
+  const { createEngineeringQueue, missionAgents } = require('../../../../packages/api/src/highlander/engineering/queue.mts');
   const memory = createJobMemory(directory);
   const queue = createEngineeringQueue({
     directory, memory, acquireAdmission: () => acquireLocalScheduler(join(directory, '.admission')),
     authorize: (user) => user.user === owner && user.tenant === tenant,
   });
   const { summarizeMission } = require('../../../../packages/api/src/highlander/engineering/continuous.mts');
+  const { summarizeWorkers } = require('../../../../packages/api/src/highlander/engineering/workerProfiles.mts');
+  readWorkerStates = async () => summarizeWorkers(await memory.list(), missionAgents);
   readEngineeringQueue = async () => (await memory.list()).slice(-128).map((ticket) => ({
     ...summarize(ticket),
     mission: summarizeMission(ticket),
@@ -63,4 +66,4 @@ if (enabled) {
 }
 
 router.use((_req, res) => res.sendStatus(404));
-module.exports = { router, canQueueEngineering, readEngineeringQueue };
+module.exports = { router, canQueueEngineering, readEngineeringQueue, readWorkerStates };
