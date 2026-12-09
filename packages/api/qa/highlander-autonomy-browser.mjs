@@ -28,4 +28,12 @@ test('Chromium enforces the iframe isolation and rejects unapproved inline scrip
   </script></body>`);
   assert.match(stdout, /<body data-isolation="passed">/);
   assert.doesNotMatch(stdout, /<body[^>]*data-unsafe/);
+
+  // Observe a synchronous DOM write as well, independent of postMessage delivery timing.
+  const cspFixture = buildWeb({ title: 'Counter' }).replace(
+    '</html>', '<script>document.body.dataset.unsafe = "yes"</script></html>',
+  );
+  const cspDom = await dumpOfflineDom(cspFixture);
+  assert.match(cspDom, /<h1>Counter<\/h1>/);
+  assert.doesNotMatch(cspDom, /<body[^>]*data-unsafe/);
 });
