@@ -62,25 +62,21 @@ if (commandReady) {
   if (supervisorPath && isAbsolute(supervisorPath)) {
     const { authenticateSupervisor, supervisorTool } =
       require('../../../../packages/api/src/highlander/command/supervisor.mts');
-    let window = -1;
-    let requests = 0;
+    const { consumeSupervisorQuota } = require('../../../../packages/api/src/highlander/command/quota.mts');
     router.post('/command/supervisor/:tool', async (req, res) => {
       if (!req.is('application/json')) return res.sendStatus(415);
       if (req.get('Origin') || req.get('Sec-Fetch-Site') === 'cross-site') return res.sendStatus(403);
       try {
-        const grant = await authenticateSupervisor(supervisorPath, req.get('Authorization') ?? '');
+        const grant = await authenticateSupervisor(supervisorPath, req.get('Authorization') ?? '', Date.now(), req.params.tool);
         if (!grant) return res.sendStatus(401);
         const configured = process.env.HIGHLANDER_COMMAND_SUPERVISOR_IDS ?? '';
         const agents = process.env.HIGHLANDER_COMMAND_AGENT_IDS ?? '';
         if (grant.tenant !== commandTenant || commandRole(grant.id, commandOwner, configured, agents) !== 'supervisor') {
           return res.sendStatus(403);
         }
-        const minute = Math.floor(Date.now() / 60_000);
-        if (minute !== window) { window = minute; requests = 0; }
-        if (requests >= 30) return res.sendStatus(429);
-        requests++;
         const action = supervisorTool(grant, req.params.tool, req.body);
         const state = await command.view(grant.id, 'supervisor');
+        if (!consumeSupervisorQuota(commandPath)) return res.sendStatus(429);
         const { commandMissions } = require('../agents/engineeringQueue');
         const person = { user: commandOwner, tenant: commandTenant };
         if (action.kind === 'propose') {

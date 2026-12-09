@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
@@ -7,28 +7,55 @@ const tools = ['panel', 'report', 'users', 'usage', 'agents', 'missions',
   'incidents', 'authorizations', 'propose', 'assign'] as const;
 type Tool = (typeof tools)[number];
 type Grant = {
-  id: string; tenant: string | null; sha256: string; issuedAt: number; expiresAt: number;
+  id: string; tenant: string | null; sha256?: string; issuedAt?: number; expiresAt?: number;
+  renewalKey?: string;
   tools: Tool[];
   presets?: Record<string, { instruction: string; agents: string[] }>;
 };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const names = ['engineering', 'builder', 'marketing', 'research'];
 
-export async function authenticateSupervisor(path: string, authorization: string, now = Date.now()): Promise<Grant | null> {
+export const renewableReadTools = ['panel', 'agents', 'report'] as const;
+
+export function supervisorAssertion(key: string, tool: string, now = Date.now()) {
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('command_assertion_key_invalid');
+  const minute = Math.floor(now / 60_000);
+  const mac = createHmac('sha256', Buffer.from(key, 'hex')).update(`highlander-command:v1:${minute}:${tool}`).digest('hex');
+  return `Bearer r1.${minute}.${mac}`;
+}
+
+export async function authenticateSupervisor(
+  path: string, authorization: string, now = Date.now(), tool = '',
+): Promise<Grant | null> {
   const token = /^Bearer ([0-9a-f]{64})$/.exec(authorization)?.[1];
-  if (!token || !isAbsolute(path)) return null;
+  const assertion = /^Bearer r1\.(\d{1,12})\.([0-9a-f]{64})$/.exec(authorization);
+  if ((!token && !assertion) || !isAbsolute(path)) return null;
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = await file.stat();
     if (!stat.isFile() || (stat.mode & 0o077) !== 0 || stat.size > 16_384) return null;
     const grant: Grant = JSON.parse(await file.readFile('utf8'));
-    if (!grant || !/^[\w-]{1,100}$/.test(grant.id) ||
-        typeof grant.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(grant.sha256) ||
+    if (!grant || typeof grant.id !== 'string' || !/^[\w-]{1,100}$/.test(grant.id) ||
+        !Array.isArray(grant.tools) || !grant.tools.length || !grant.tools.every((item) => tools.includes(item))) return null;
+    if (grant.renewalKey !== undefined) {
+      if (!assertion || typeof grant.renewalKey !== 'string' || !/^[0-9a-f]{64}$/.test(grant.renewalKey) ||
+          !grant.tools.every((item) => renewableReadTools.some((readTool) => readTool === item)) ||
+          !grant.tools.includes(tool as Tool)) return null;
+      const minute = Number(assertion[1]);
+      const current = Math.floor(now / 60_000);
+      if (minute !== current && minute !== current - 1) return null;
+      const expected = supervisorAssertion(grant.renewalKey, tool, minute * 60_000);
+      if (authorization.length !== expected.length ||
+          !timingSafeEqual(Buffer.from(authorization), Buffer.from(expected))) return null;
+      return { id: grant.id, tenant: grant.tenant, tools: grant.tools };
+    }
+    if (!token || typeof grant.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(grant.sha256) ||
+        typeof grant.issuedAt !== 'number' || typeof grant.expiresAt !== 'number' ||
         !Number.isSafeInteger(grant.issuedAt) || !Number.isSafeInteger(grant.expiresAt) ||
-        grant.issuedAt > now || now >= grant.expiresAt || grant.expiresAt - grant.issuedAt > 3_600_000 ||
-        !Array.isArray(grant.tools) || !grant.tools.every((tool) => tools.includes(tool))) return null;
+        grant.issuedAt > now || now >= grant.expiresAt || grant.expiresAt - grant.issuedAt > 3_600_000) return null;
     const digest = createHash('sha256').update(token).digest();
-    return timingSafeEqual(digest, Buffer.from(grant.sha256, 'hex')) ? grant : null;
+    return timingSafeEqual(digest, Buffer.from(grant.sha256, 'hex'))
+      ? { id: grant.id, tenant: grant.tenant, tools: grant.tools, presets: grant.presets } : null;
   } finally {
     await file.close();
   }

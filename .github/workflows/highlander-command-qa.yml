@@ -22,3 +22,9 @@ jobs:
           node --test --test-isolation=none packages/api/qa/highlander-command.node.mjs packages/api/qa/highlander-continuous.node.mjs packages/api/qa/highlander-real-workers.node.mjs
       - name: Rehearse zero-cost activation and recovery
         run: node scripts/highlander/rehearse-activation.mjs
+      - name: Verify private gateway over loopback
+        run: node --test packages/api/qa/highlander-gateway.node.mjs
+      - name: Validate isolated staging topology
+        run: |
+          node scripts/highlander/staging/make-env.mjs "$RUNNER_TEMP/highlander-staging.env"
+          HIGHLANDER_STAGING_ENV="$RUNNER_TEMP/highlander-staging.env" docker compose -f scripts/highlander/staging/compose.yaml config --quiet

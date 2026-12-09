@@ -268,3 +268,50 @@ test('supervisor grant enforces expiry, revocation and an immutable preset allow
   await symlink('/etc/passwd', path);
   await assert.rejects(authenticateSupervisor(path, 'Bearer ' + token), { code: 'ELOOP' });
 });
+
+test('renewed supervisor assertions remain read-only and expire independently of the grant', async (t) => {
+  const { authenticateSupervisor, supervisorAssertion } = await import('../src/highlander/command/supervisor.mts');
+  const { join } = await import('node:path');
+  const { writeFile, unlink } = await import('node:fs/promises');
+  const path = join(await directory(t), 'renewable.json');
+  const key = 'b'.repeat(64);
+  const start = 24 * 60_000;
+  await writeFile(path, JSON.stringify({ id: 'reader', tenant: 'isolated', renewalKey: key,
+    tools: ['panel', 'report', 'agents'] }), { mode: 0o600 });
+  const first = supervisorAssertion(key, 'panel', start);
+  assert.deepEqual(await authenticateSupervisor(path, first, start, 'panel'),
+    { id: 'reader', tenant: 'isolated', tools: ['panel', 'report', 'agents'] });
+  assert.equal(await authenticateSupervisor(path, first, start, 'report'), null);
+  assert.equal(await authenticateSupervisor(path, first, start + 120_000, 'panel'), null);
+  const next = start + 3_600_000;
+  assert.ok(await authenticateSupervisor(path, supervisorAssertion(key, 'panel', next), next, 'panel'));
+  assert.equal(await authenticateSupervisor(path, supervisorAssertion(key, 'assign', next), next, 'assign'), null);
+  await unlink(path);
+  await assert.rejects(authenticateSupervisor(path, supervisorAssertion(key, 'panel', next), next, 'panel'),
+    { code: 'ENOENT' });
+});
+
+test('rate limit remains atomic across processes and survives process restart', async (t) => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const run = promisify(execFile);
+  const dir = await directory(t);
+  const module = new URL('../src/highlander/command/quota.mts', import.meta.url).href;
+  const { randomUUID } = await import('node:crypto');
+  const { join } = await import('node:path');
+  const worker = async (minute, count) => {
+    const result = join(dir, randomUUID());
+    await run(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e',
+      `import { consumeSupervisorQuota } from ${JSON.stringify(module)};
+      import { writeFileSync } from 'node:fs';
+      let allowed=0;
+      for(let i=0;i<${count};i++) allowed+=Number(consumeSupervisorQuota(${JSON.stringify(dir)},${minute}*60000));
+      writeFileSync(${JSON.stringify(result)},String(allowed));`], { env: {} });
+    return Number(await readFile(result, 'utf8'));
+  };
+  const admitted = await Promise.all([worker(9, 20), worker(9, 20), worker(9, 20)]);
+  assert.equal(admitted.reduce((sum, count) => sum + count, 0), 30);
+  assert.equal(await worker(9, 1), 0);
+  assert.equal(await worker(8, 1), 0);
+  assert.equal(await worker(10, 1), 1);
+});
