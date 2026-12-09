@@ -1,0 +1,350 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HIGHLANDER COMMAND Supervisor",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://staging.example.invalid"
+    }
+  ],
+  "security": [
+    {
+      "supervisorBearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "supervisorBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/api/admin/highlander-guard/command/supervisor/panel": {
+      "post": {
+        "operationId": "command_panel",
+        "summary": "Read Command state",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/report": {
+      "post": {
+        "operationId": "command_report",
+        "summary": "Read current UTC mission report",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/users": {
+      "post": {
+        "operationId": "command_users",
+        "summary": "Read mission participant count",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/usage": {
+      "post": {
+        "operationId": "command_usage",
+        "summary": "Read recorded mission cost",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/agents": {
+      "post": {
+        "operationId": "command_agents",
+        "summary": "Read agents observed in Command missions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/missions": {
+      "post": {
+        "operationId": "command_missions",
+        "summary": "Read redacted mission summaries",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/incidents": {
+      "post": {
+        "operationId": "command_incidents",
+        "summary": "Read scoped mission failures",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/authorizations": {
+      "post": {
+        "operationId": "command_authorizations",
+        "summary": "Read pending decision count",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/propose": {
+      "post": {
+        "operationId": "command_propose",
+        "summary": "Submit a proposal for owner review",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "domain": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "domain",
+                  "summary"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    },
+    "/api/admin/highlander-guard/command/supervisor/assign": {
+      "post": {
+        "operationId": "command_assign",
+        "summary": "Submit a preauthorized mission preset",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "preset": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "id",
+                  "preset"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped response"
+          },
+          "202": {
+            "description": "Mission admitted to queue"
+          },
+          "403": {
+            "description": "Access denied"
+          }
+        }
+      }
+    }
+  }
+}

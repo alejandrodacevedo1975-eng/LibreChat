@@ -234,3 +234,37 @@ test('explicit Spanish instruction creates a zero-cost mission in the existing q
   assert.equal(await queue.cancel(owner, next), true);
   assert.equal((await tickContinuous(root, config)).status, 'cancelled');
 });
+
+test('supervisor grant enforces expiry, revocation and an immutable preset allowlist', async (t) => {
+  const { authenticateSupervisor, supervisorTool } = await import('../src/highlander/command/supervisor.mts');
+  const { createHash } = await import('node:crypto');
+  const { join } = await import('node:path');
+  const { writeFile, unlink, symlink } = await import('node:fs/promises');
+  const dir = await directory(t);
+  const path = join(dir, 'grant.json');
+  const token = 'a'.repeat(64);
+  const now = Date.now();
+  const grant = { id: 'supervisor', tenant: 'isolated',
+    sha256: createHash('sha256').update(token).digest('hex'), issuedAt: now, expiresAt: now + 60000,
+    tools: ['assign', 'panel', 'propose'],
+    presets: { brochure: { instruction: 'Build a web page', agents: ['builder'] } },
+  };
+  await writeFile(path, JSON.stringify(grant), { mode: 0o600 });
+  assert.equal(await authenticateSupervisor(path, 'Bearer ' + 'b'.repeat(64)), null);
+  assert.equal(await authenticateSupervisor(path, 'Bearer ' + token, now + 60000), null);
+  const authenticated = await authenticateSupervisor(path, 'Bearer ' + token);
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  assert.deepEqual(supervisorTool(authenticated, 'assign', { id, preset: 'brochure' }), {
+    kind: 'assign', id, instruction: 'Build a web page', agents: ['builder'],
+  });
+  assert.throws(() => supervisorTool(authenticated, 'assign', { id, preset: 'brochure', agents: ['engineering'] }), /invalid/);
+  assert.throws(() => supervisorTool(authenticated, 'assign', { id, preset: '__proto__' }), /invalid/);
+  for (const tool of ['revoke', 'decide', 'pause', 'users']) {
+    assert.throws(() => supervisorTool(authenticated, tool, {}), /denied/);
+  }
+  assert.throws(() => supervisorTool(authenticated, 'propose', { domain: 'users', summary: 'review', quoteMicroUsd: 1 }), /invalid/);
+  await unlink(path);
+  await assert.rejects(authenticateSupervisor(path, 'Bearer ' + token), { code: 'ENOENT' });
+  await symlink('/etc/passwd', path);
+  await assert.rejects(authenticateSupervisor(path, 'Bearer ' + token), { code: 'ELOOP' });
+});

@@ -58,6 +58,68 @@ if (commandReady) {
     return res.json({ ...state, domains, budgetMicroUsd: 0,
       workers: sameScope && readWorkerStates ? await readWorkerStates() : null });
   }));
+  const supervisorPath = process.env.HIGHLANDER_COMMAND_SUPERVISOR_GRANT;
+  if (supervisorPath && isAbsolute(supervisorPath)) {
+    const { authenticateSupervisor, supervisorTool } =
+      require('../../../../packages/api/src/highlander/command/supervisor.mts');
+    let window = -1;
+    let requests = 0;
+    router.post('/command/supervisor/:tool', async (req, res) => {
+      if (!req.is('application/json')) return res.sendStatus(415);
+      if (req.get('Origin') || req.get('Sec-Fetch-Site') === 'cross-site') return res.sendStatus(403);
+      try {
+        const grant = await authenticateSupervisor(supervisorPath, req.get('Authorization') ?? '');
+        if (!grant) return res.sendStatus(401);
+        const configured = process.env.HIGHLANDER_COMMAND_SUPERVISOR_IDS ?? '';
+        const agents = process.env.HIGHLANDER_COMMAND_AGENT_IDS ?? '';
+        if (grant.tenant !== commandTenant || commandRole(grant.id, commandOwner, configured, agents) !== 'supervisor') {
+          return res.sendStatus(403);
+        }
+        const minute = Math.floor(Date.now() / 60_000);
+        if (minute !== window) { window = minute; requests = 0; }
+        if (requests >= 30) return res.sendStatus(429);
+        requests++;
+        const action = supervisorTool(grant, req.params.tool, req.body);
+        const state = await command.view(grant.id, 'supervisor');
+        const { commandMissions } = require('../agents/engineeringQueue');
+        const person = { user: commandOwner, tenant: commandTenant };
+        if (action.kind === 'propose') {
+          return res.json(await command.mutate(grant.id, 'supervisor', {
+            action: 'propose', domain: action.domain, summary: action.summary, quoteMicroUsd: 0,
+          }));
+        }
+        if (action.kind === 'assign') {
+          if (state.paused || !sameScope || !commandMissions) return res.sendStatus(503);
+          const result = await commandMissions.submit(person, action.id, action.instruction, action.agents);
+          return res.status(result.status).json({ id: result.ticket?.id });
+        }
+        if (action.tool === 'panel') return res.json({ paused: state.paused, pending: state.pending, budgetMicroUsd: 0 });
+        if (action.tool === 'authorizations') return res.json({ pending: state.pending });
+        const jobs = sameScope && commandMissions ? await commandMissions.list(person) : undefined;
+        if (action.tool === 'usage') return res.json({ basis: 'command_missions', providerTokens: null,
+          costMicroUsd: jobs?.reduce((total, job) => total + job.mission.costMicroUsd, 0) ?? null });
+        if (action.tool === 'incidents') return res.json({ basis: 'command_missions',
+          failedMissions: jobs?.filter((job) => job.status === 'failed').map(({ id, diagnosis }) =>
+            ({ id, diagnosis: diagnosis ?? null })) ?? null });
+        if (action.tool === 'missions') return res.json({ missions: jobs?.map(({ id, status, mission }) => ({
+          id, status, agents: mission.agents, verified: mission.verified, total: mission.total,
+        })) ?? null });
+        if (action.tool === 'agents') return res.json({ agents: jobs ? [...new Set(
+          jobs.flatMap((job) => job.mission.agents),
+        )] : null, basis: 'observed_missions' });
+        const today = new Date().toISOString().slice(0, 10);
+        const report = dailyReport(today, jobs?.map((job) => ({ ...job, owner: person })));
+        if (action.tool === 'users') return res.json({ day: today, missionParticipants: report.missionUsers });
+        return res.json(report);
+      } catch (error) {
+        if (error.code === 'ENOENT') return res.sendStatus(401);
+        if (error.message === 'command_invalid') return res.sendStatus(400);
+        if (error.message === 'command_denied' || error.message === 'command_budget_denied') return res.sendStatus(403);
+        if (error.message === 'autonomy_scheduler_locked' || error.message === 'command_inbox_full') return res.sendStatus(409);
+        return res.sendStatus(503);
+      }
+    });
+  }
   const ownerRoute = (handler) => commandRoute(async (req, res, id, role) => {
     if (role !== 'owner' || await command.revoked(id)) return res.sendStatus(403);
     return handler(req, res, { user: id, tenant: commandTenant });
