@@ -6,7 +6,7 @@
 |---|---|---|
 | GitHub Actions del repositorio | Staging real y desechable de Fase 16. Validó MongoDB, registro, JWT y COMMAND después de reiniciar | USD 0 de APIs y USD 0 en servicios contratados por este trabajo. El runner elimina su aplicación y datos al terminar |
 | Entorno Cloud disponible | 2 CPU equivalentes, 8 GiB de cgroup, volumen total de 7,9 GiB y un puerto HTTP configurado. Docker con driver VFS agotó el volumen al construir la imagen web | USD 0 de APIs y USD 0 en servicios contratados por este trabajo. La capacidad y permanencia del entorno no se acreditaron para staging persistente |
-| Railway | Referencia de producción confirmada por el propietario, `98c420b`. Sin inspección ni cambios de servicios o cuotas de Railway en esta fase | Sin costo adicional autorizado |
+| Railway | Referencia de producción confirmada por el propietario, `98c420b`. El inventario de solo lectura del proyecto HIGHLANDER AI devolvió únicamente el entorno production. No se consultaron credenciales ni se modificaron servicios o cuotas | Sin costo adicional autorizado |
 | Host persistente del propietario | Aún no se conoce un host autorizado ni sus cuotas, tarifas, DNS, retención o espacio Docker | Sin cotización verificable |
 
 El costo exacto de mantener staging persistente queda pendiente de identificar el host. Si ya existe capacidad asignada, el incremento de infraestructura puede ser USD 0, sujeto a confirmar CPU, RAM, disco, backup, transferencia, DNS, TLS y plan ChatGPT. No se necesita un modelo para las primeras tres consultas. La prueba de MuAPI real tiene facturación independiente y requiere autorización.
