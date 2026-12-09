@@ -2,9 +2,9 @@ name: HIGHLANDER NEXUS Offline QA
 on:
   push:
     branches: [highlander/core-orchestration]
-    paths: ['scripts/highlander/nexus/**', 'scripts/highlander/nexus*.mjs', 'packages/api/qa/highlander-nexus.node.mjs', 'packages/api/src/highlander/autonomy/nexus.mts', '.github/workflows/highlander-nexus-qa.yml']
+    paths: ['scripts/highlander/nexus/**', 'scripts/highlander/nexus*.mjs', 'packages/api/qa/highlander-nexus.node.mjs', 'packages/api/qa/highlander-continuous.node.mjs', 'scripts/highlander/continuous*.mjs', 'packages/api/src/highlander/engineering/continuous.mts', 'packages/api/src/highlander/autonomy/nexus.mts', '.github/workflows/highlander-nexus-qa.yml']
   pull_request:
-    paths: ['scripts/highlander/nexus/**', 'scripts/highlander/nexus*.mjs', 'packages/api/qa/highlander-nexus.node.mjs', 'packages/api/src/highlander/autonomy/nexus.mts', '.github/workflows/highlander-nexus-qa.yml']
+    paths: ['scripts/highlander/nexus/**', 'scripts/highlander/nexus*.mjs', 'packages/api/qa/highlander-nexus.node.mjs', 'packages/api/qa/highlander-continuous.node.mjs', 'scripts/highlander/continuous*.mjs', 'packages/api/src/highlander/engineering/continuous.mts', 'packages/api/src/highlander/autonomy/nexus.mts', '.github/workflows/highlander-nexus-qa.yml']
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: docker pull python:3.12-slim
+      - run: |
+          docker pull python:3.12-slim
+          docker pull node:24-bookworm-slim
       - name: Verify recovered Python without network
         run: |
           docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
@@ -28,4 +30,4 @@ jobs:
       - name: Verify CORE missions with network-isolated Python
         env:
           HIGHLANDER_NEXUS_CONTAINER: '1'
-        run: node --test --test-isolation=none packages/api/qa/highlander-nexus.node.mjs
+        run: node --test --test-isolation=none packages/api/qa/highlander-nexus.node.mjs packages/api/qa/highlander-continuous.node.mjs

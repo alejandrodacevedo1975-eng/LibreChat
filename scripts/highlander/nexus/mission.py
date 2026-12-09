@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
+from bridges import fixture_bridge
 from content_factory import ContentFactory
 from recovered import (AgentReachBridge, IdeaGenerator, ReasoningEngine, VideoAnalyzer,
                        get_transcript, get_video_details, search_youtube)
@@ -70,4 +71,7 @@ def run_mission(kind, topic, fixtures, previous=None):
 
 if __name__ == "__main__":
     request = json.loads(sys.argv[1])
-    print(json.dumps(run_mission(request["kind"], request["topic"], request["fixtures"], request.get("previous"))))
+    if request["kind"] == "bridge":
+        print(json.dumps(fixture_bridge(request["bridge"], request["fixture"])))
+    else:
+        print(json.dumps(run_mission(request["kind"], request["topic"], request["fixtures"], request.get("previous"))))

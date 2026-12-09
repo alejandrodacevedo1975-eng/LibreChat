@@ -171,7 +171,7 @@ async function main() {
       const job = await memory.load(item.id)
         ? await core.resume(item.id, controller.signal) : await core.start(controller.signal, item.id);
       return { status: job.status, diagnosis: job.diagnosis };
-    }, permit?.jobId);
+    }, permit?.jobId, (item) => !item.mission);
     console.log(JSON.stringify(ticket ? { id: ticket.id, status: ticket.status, diagnosis: ticket.diagnosis } : null));
     if (!ticket || ticket.status !== 'completed') process.exitCode = 1;
   } finally {

@@ -30,7 +30,11 @@ if (enabled) {
     directory, memory, acquireAdmission: () => acquireLocalScheduler(join(directory, '.admission')),
     authorize: (user) => user.user === owner && user.tenant === tenant,
   });
-  readEngineeringQueue = async () => (await memory.list()).slice(-128).map(summarize);
+  const { summarizeMission } = require('../../../../packages/api/src/highlander/engineering/continuous.mts');
+  readEngineeringQueue = async () => (await memory.list()).slice(-128).map((ticket) => ({
+    ...summarize(ticket),
+    mission: summarizeMission(ticket),
+  }));
   router.use((req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     if (!/^Bearer \S+$/i.test(req.get('Authorization') ?? '') || req.get('Sec-Fetch-Site') === 'cross-site') {

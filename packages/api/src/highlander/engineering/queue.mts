@@ -3,10 +3,18 @@ import { join } from 'node:path';
 import type { createJobMemory } from '../autonomy/memory.mjs';
 
 export type Principal = { user: string; tenant: string | null };
+export const missionAgents = ['research', 'engineering', 'builder', 'marketing'] as const;
+export type MissionAgent = (typeof missionAgents)[number];
+export type Mission = {
+  agents: MissionAgent[]; cursor: number; deadline?: number; stepAttempts: number; updatedAt?: number;
+  results?: { agent: MissionAgent; evidence: string; provenance: 'offline' | 'simulation' }[];
+  events: { agent: MissionAgent; outcome: 'verified' | 'retry' | 'running' | 'interrupted'; at: number }[];
+};
 export type Ticket = {
   id: string; owner: Principal; scope: string; instruction: string; createdAt: number;
   status: 'planned' | 'building' | 'completed' | 'failed' | 'cancelled';
   diagnosis?: string;
+  mission?: Mission;
 };
 type Options = {
   directory: string;
@@ -37,9 +45,11 @@ export function createEngineeringQueue({ directory, memory, authorize, acquireAd
 
   return {
     stopped,
-    async submit(owner: Principal, id: string, scope: string, instruction: string) {
+    async submit(owner: Principal, id: string, scope: string, instruction: string, agents?: MissionAgent[]) {
       if (!authorize(owner)) return { status: 403 as const };
       if (!validId(id) || (scope !== 'new' && !validId(scope)) ||
+          (agents !== undefined && (!Array.isArray(agents) || !agents.length || agents.length > 4 ||
+            new Set(agents).size !== agents.length || agents.some((agent) => !missionAgents.includes(agent)))) ||
           typeof instruction !== 'string' || !instruction.trim() || Buffer.byteLength(instruction) > 500) {
         return { status: 400 as const };
       }
@@ -47,7 +57,8 @@ export function createEngineeringQueue({ directory, memory, authorize, acquireAd
       try {
         const existing = await memory.load(id);
         if (existing) {
-          return same(existing.owner, owner) && existing.scope === scope && existing.instruction === instruction
+          return same(existing.owner, owner) && existing.scope === scope && existing.instruction === instruction &&
+            JSON.stringify(existing.mission?.agents) === JSON.stringify(agents)
             ? { status: 202 as const, ticket: existing } : { status: 409 as const };
         }
         if (await exists('.emergency-stop')) return { status: 503 as const };
@@ -57,6 +68,7 @@ export function createEngineeringQueue({ directory, memory, authorize, acquireAd
         }
         const ticket: Ticket = {
           id, owner: { ...owner }, scope, instruction, createdAt: Date.now(), status: 'planned',
+          ...(agents ? { mission: { agents: [...agents], cursor: 0, stepAttempts: 0, events: [] } } : {}),
         };
         await memory.save(ticket);
         return { status: 202 as const, ticket };
@@ -81,8 +93,8 @@ export function createEngineeringQueue({ directory, memory, authorize, acquireAd
       return true;
     },
     // Caller holds the single-worker flock for the entire drain.
-    async runNext(run: (ticket: Ticket) => Promise<{ status: Ticket['status']; diagnosis?: string }>, id?: string) {
-      const ticket = (await memory.listPending()).filter((job) => !id || job.id === id)
+    async runNext(run: (ticket: Ticket) => Promise<{ status: Ticket['status']; diagnosis?: string }>, id?: string, select = (_ticket: Ticket) => true) {
+      const ticket = (await memory.listPending()).filter((job) => (!id || job.id === id) && select(job))
         .sort((a, b) => a.createdAt - b.createdAt)[0];
       if (!ticket) return null;
       if (!authorize(ticket.owner) || await stopped(ticket.id)) {
