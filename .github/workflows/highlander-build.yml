@@ -91,10 +91,14 @@ jobs:
         run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/highlanderGuard.spec.js
       - name: Test missing local image handling
         run: cd api && npm test -- --runInBand --watch=false --coverage=false server/services/Files/Local/__tests__/images-missing.spec.js
-      - name: Test HIGHLANDER attachment menu
-        run: cd client && npx --no-install jest --runInBand --watch=false AttachFileMenu.spec.tsx
+      - name: Test HIGHLANDER attachments
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false AttachFileMenu.spec.tsx AttachFileChat.spec.tsx useAttachments.spec.tsx
       - name: Test microphone availability
         run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false AudioRecorder.spec.tsx useSpeechToTextBrowser.spec.ts
+      - name: Test administrative session refresh
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/auth.refresh.test.js
+      - name: Test STUDIO report and MuAPI receipt controls without providers
+        run: node --test api/server/services/Highlander/qa/guard.node.cjs packages/api/src/highlander/autonomy/studio.node.cjs
       - name: Test native installation button
         run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false InstallHighlander.spec.tsx
       - name: Test HIGHLANDER plan catalog
