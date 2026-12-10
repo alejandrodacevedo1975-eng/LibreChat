@@ -1,0 +1,33 @@
+name: HIGHLANDER Staging Chat Tools QA
+on:
+  push:
+    branches: [highlander/railway-staging]
+    paths:
+      - .github/workflows/highlander-chat-staging-qa.yml
+      - packages/api/src/web/**
+      - client/src/locales/es/translation.json
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run frontend
+      - name: Verify web credentials and code signing contracts
+        working-directory: packages/api
+        run: npx --no-install jest --runInBand --coverage=false --runTestsByPath src/web/web.spec.ts src/auth/codeapi.spec.ts
+      - name: Verify file search and the code tool authentication path
+        working-directory: api
+        run: npx --no-install jest --runInBand --coverage=false --runTestsByPath test/app/clients/tools/util/fileSearch.test.js server/controllers/__tests__/tools.verifyToolAuth.spec.js
+      - name: Verify chat controls and artifact logic
+        working-directory: client
+        run: |
+          npx --no-install jest --runInBand --coverage=false --runTestsByPath             src/components/Chat/Input/__tests__/SkillsCommand.spec.tsx             src/components/SidePanel/Agents/__tests__/FileSearch.spec.tsx             src/components/Chat/Messages/Content/__tests__/WebSearch.test.tsx             src/hooks/Artifacts/__tests__/useArtifacts.test.tsx

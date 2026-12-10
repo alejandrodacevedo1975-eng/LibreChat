@@ -96,6 +96,40 @@ describe('web.ts', () => {
       };
     });
 
+    it('uses only server values and suppresses BYOK when the server-only policy is active', async () => {
+      const saved = process.env;
+      process.env = {
+        ...saved,
+        HIGHLANDER_WEB_SEARCH_SERVER_ONLY: 'true',
+        HIGHLANDER_TEST_SEARCH: 'user_provided',
+        HIGHLANDER_TEST_SCRAPER: 'synthetic-scraper',
+      };
+      try {
+        const params = {
+          userId,
+          loadAuthValues: mockLoadAuthValues,
+          webSearchConfig: {
+            ...webSearchConfig,
+            searchProvider: 'serper',
+            scraperProvider: 'firecrawl',
+            rerankerType: 'none',
+            serperApiKey: '${HIGHLANDER_TEST_SEARCH}',
+            firecrawlApiKey: '${HIGHLANDER_TEST_SCRAPER}',
+          } as TCustomConfig['webSearch'],
+        };
+        const unavailable = await loadWebSearchAuth(params);
+        expect(unavailable.authenticated).toBe(false);
+        expect(unavailable.authTypes.every(([, type]) => type === AuthType.SYSTEM_DEFINED)).toBe(true);
+        process.env.HIGHLANDER_TEST_SEARCH = 'synthetic-search';
+        const available = await loadWebSearchAuth(params);
+        expect(available.authenticated).toBe(true);
+        expect(available.authResult.serperApiKey).toBe('synthetic-search');
+        expect(mockLoadAuthValues).not.toHaveBeenCalled();
+      } finally {
+        process.env = saved;
+      }
+    });
+
     it('should return authenticated=true when all required categories are authenticated', async () => {
       // Mock successful authentication for all services
       mockLoadAuthValues.mockImplementation(({ authFields }) => {

@@ -112,6 +112,7 @@ export async function loadWebSearchAuth({
   }) => Promise<Record<string, string>>;
   throwError?: boolean;
 }): Promise<WebSearchAuthResult> {
+  const serverOnly = process.env.HIGHLANDER_WEB_SEARCH_SERVER_ONLY === 'true';
   let authenticated = true;
   const authResult: Partial<TWebSearchConfig> = {};
 
@@ -181,12 +182,17 @@ export async function loadWebSearchAuth({
       const optionalSet = new Set(optionalAuthFields);
 
       try {
-        const authValues = await loadAuthValues({
-          userId,
-          authFields: allAuthFields,
-          optional: optionalSet,
-          throwError,
-        });
+        const authValues = serverOnly
+          ? Object.fromEntries(allAuthFields.flatMap((field) => {
+              const value = process.env[field];
+              return value && value !== AuthType.USER_PROVIDED && value.trim() ? [[field, value]] : [];
+            }))
+          : await loadAuthValues({
+              userId,
+              authFields: allAuthFields,
+              optional: optionalSet,
+              throwError,
+            });
 
         let allFieldsAuthenticated = true;
         for (let j = 0; j < allAuthFields.length; j++) {
@@ -265,7 +271,7 @@ export async function loadWebSearchAuth({
     const [isCategoryAuthenticated, isUserProvided] = await checkAuth(category);
     if (!isCategoryAuthenticated) {
       authenticated = false;
-      authTypes.push([category, AuthType.USER_PROVIDED]);
+      authTypes.push([category, serverOnly ? AuthType.SYSTEM_DEFINED : AuthType.USER_PROVIDED]);
       continue;
     }
     authTypes.push([category, isUserProvided ? AuthType.USER_PROVIDED : AuthType.SYSTEM_DEFINED]);
