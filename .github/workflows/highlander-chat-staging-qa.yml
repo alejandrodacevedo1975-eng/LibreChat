@@ -30,4 +30,4 @@ jobs:
       - name: Verify chat controls and artifact logic
         working-directory: client
         run: |
-          npx --no-install jest --runInBand --coverage=false --runTestsByPath             src/components/Chat/Input/__tests__/SkillsCommand.spec.tsx             src/components/SidePanel/Agents/__tests__/FileSearch.spec.tsx             src/components/Chat/Messages/Content/__tests__/WebSearch.test.tsx             src/hooks/Artifacts/__tests__/useArtifacts.test.tsx
+          npx --no-install jest --runInBand --coverage=false --runTestsByPath             src/components/Chat/Input/__tests__/SkillsCommand.spec.tsx             src/components/SidePanel/Agents/__tests__/FileSearch.spec.tsx             src/components/Chat/Messages/Content/__tests__/WebSearch.test.tsx             src/hooks/Artifacts/__tests__/useArtifacts.test.ts
