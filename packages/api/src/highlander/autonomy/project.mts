@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
+import { isDesignId, selectDesign } from './design/catalog.mts';
+import { designProject } from './design/render.mts';
+import type { DesignId } from './design/catalog.mts';
 
 const sections = ['intro', 'catalog', 'cart', 'calculator', 'services', 'contact'] as const;
 export type Section = (typeof sections)[number];
 export type ProjectPlan = {
   title: string;
+  design?: DesignId;
   theme: 'ocean' | 'forest' | 'plum';
   sections: Section[];
   products: { name: string; price: number }[];
@@ -25,7 +29,7 @@ export function validatePlan(candidate: unknown): candidate is ProjectPlan {
   if (!candidate || typeof candidate !== 'object') return false;
   const plan = candidate as ProjectPlan;
   return typeof plan.title === 'string' && plan.title.trim().length > 0 && plan.title.length <= 100 &&
-    Object.keys(colors).includes(plan.theme) && Array.isArray(plan.sections) &&
+    (plan.design === undefined || isDesignId(plan.design)) && Object.keys(colors).includes(plan.theme) && Array.isArray(plan.sections) &&
     plan.sections.length > 0 && plan.sections.length <= sections.length &&
     new Set(plan.sections).size === plan.sections.length &&
     plan.sections.every((section) => sections.includes(section)) &&
@@ -42,6 +46,7 @@ export function validatePlan(candidate: unknown): candidate is ProjectPlan {
 export function interpret(instruction: string, previous?: ProjectPlan): ProjectPlan {
   const text = instruction.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const title = /(?:llamad[ao]|t[ií]tulo|named)\s*[: ]\s*["«]?([^"»\n.,;]+)/iu.exec(instruction)?.[1]?.trim();
+  const design = selectDesign(text) ?? previous?.design;
   const selected = new Set<Section>(previous?.sections ?? ['intro']);
   if (/tienda|catalogo|shop|store/.test(text)) selected.add('catalog');
   if (/carrito|cart/.test(text)) { selected.add('catalog'); selected.add('cart'); }
@@ -59,6 +64,7 @@ export function interpret(instruction: string, previous?: ProjectPlan): ProjectP
   const services = /(?:servicios|services)\s*:\s*([^;\n]+)/iu.exec(instruction)?.[1]
     .split(',').slice(0, 12).map((item) => item.trim().slice(0, 60)).filter(Boolean);
   return {
+    ...(design ? { design } : {}),
     products: products?.length ? products : previous?.products ?? [
       { name: 'Cuaderno', price: 12 }, { name: 'Lámpara', price: 25 },
     ],
@@ -125,15 +131,18 @@ export function compile(plan: ProjectPlan): ProjectFiles {
     catalog: `<section><h2>Catálogo</h2><ul>${products}</ul></section>`,
     services: `<section id="services"><h2>Servicios</h2><ul>${services}</ul></section>`,
   };
-  const parts = plan.sections.map((section) => content[section]).join('\n');
+  const parts = plan.sections.filter((section) => !plan.design || section !== 'intro')
+    .map((section) => content[section]).join('\n');
+  const design = plan.design ? designProject(plan.design, title, parts) : undefined;
   return {
     'index.html': [
       '<!doctype html><html lang="es"><meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width,initial-scale=1">',
-      `<title>${title}</title>${stylesheet}`,
-      `<header><h1>${title}</h1></header><main>${parts}</main>${scriptTag}</html>`,
+      `<title>${title}</title>${design ? `<meta name="description" content="${escape(design.description)}">` : ''}${stylesheet}`,
+      design ? `${design.body}${scriptTag}</body></html>` :
+        `<header><h1>${title}</h1></header><main>${parts}</main>${scriptTag}</html>`,
     ].join('\n'),
-    'style.css': `body{margin:0;font:1rem system-ui,sans-serif;color:#17202a;background:#f7f9fc}header{background:${colors[plan.theme]};color:white;padding:1.25rem}main{max-width:52rem;margin:auto;display:grid;gap:1rem;padding:1rem}section{background:white;border:1px solid #ccd6df;border-radius:.5rem;padding:1rem}button,input,select{font:inherit;margin:.25rem;padding:.4rem}output{font-weight:bold}`,
+    'style.css': design?.css ?? `body{margin:0;font:1rem system-ui,sans-serif;color:#17202a;background:#f7f9fc}header{background:${colors[plan.theme]};color:white;padding:1.25rem}main{max-width:52rem;margin:auto;display:grid;gap:1rem;padding:1rem}section{background:white;border:1px solid #ccd6df;border-radius:.5rem;padding:1rem}button,input,select{font:inherit;margin:.25rem;padding:.4rem}output{font-weight:bold}`,
     'app.js': ["'use strict';", ...plan.sections.flatMap((section) => behavior[section] ?? [])].join('\n'),
   };
 }
@@ -150,7 +159,7 @@ export function bundle(plan: ProjectPlan, files: ProjectFiles) {
   const js = files['app.js'];
   const css = files['style.css'];
   const hash = (value: string) => "'sha256-" + createHash('sha256').update(value).digest('base64') + "'";
-  const csp = `default-src 'none'; base-uri 'none'; form-action 'none'; script-src ${hash(js)}; style-src ${hash(css)}`;
+  const csp = `default-src 'none'; base-uri 'none'; form-action 'none'; ${plan.design ? 'img-src data:; ' : ''}script-src ${hash(js)}; style-src ${hash(css)}`;
   return files['index.html']
     .replace(stylesheet, () => `<meta http-equiv="Content-Security-Policy" content="${csp}"><style>${css}</style>`)
     .replace(scriptTag, () => `<script>${js}</script>`);

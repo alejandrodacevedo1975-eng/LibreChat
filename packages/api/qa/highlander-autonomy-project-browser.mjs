@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { bundle, compile, interpret } from '../src/highlander/autonomy/project.mts';
+import { demos, instrumentDesign } from '../../../scripts/highlander/design-demos.mjs';
 import { dumpOfflineDom } from './highlander-autonomy-chromium.mjs';
 
 const examples = [
@@ -45,4 +46,19 @@ for (const { name, instruction, probe } of examples) {
     const stdout = await dumpOfflineDom(instrumented);
     assert.match(stdout, /<body data-verified="yes">/);
   });
+}
+
+for (const [name, instruction] of demos) {
+  for (const width of [360, 768, 1440]) {
+    test(name + ' layout and navigation at ' + width + 'px', async () => {
+      const plan = interpret(instruction);
+      const fixture = instrumentDesign(bundle(plan, compile(plan)), width);
+      const source = fixture.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+      const host = `<!doctype html><meta charset="utf-8"><body>
+        <iframe title="Design test viewport" style="border:0;width:${width}px;height:1000px"
+          srcdoc="${source}" onload="document.body.dataset.designCheck=this.contentDocument.body.dataset.designCheck"></iframe>
+        </body>`;
+      assert.match(await dumpOfflineDom(host), /<body data-design-check="pass">/);
+    });
+  }
 }

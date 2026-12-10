@@ -1,11 +1,12 @@
 name: HIGHLANDER Autonomy QA
 on:
   push:
-    branches: [highlander/core-orchestration]
+    branches: [highlander/core-orchestration, highlander/railway-staging]
     paths:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-autonomy-*.node.*'
       - 'scripts/highlander/autonomy.mjs'
+      - 'scripts/highlander/design-demos.mjs'
       - 'scripts/highlander/browser.Dockerfile'
       - 'packages/api/qa/highlander-autonomy-browser.mjs'
       - 'packages/api/qa/highlander-autonomy-chromium.mjs'
@@ -21,6 +22,7 @@ on:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-autonomy-*.node.*'
       - 'scripts/highlander/autonomy.mjs'
+      - 'scripts/highlander/design-demos.mjs'
       - 'scripts/highlander/browser.Dockerfile'
       - 'packages/api/qa/highlander-autonomy-browser.mjs'
       - 'packages/api/qa/highlander-autonomy-chromium.mjs'
