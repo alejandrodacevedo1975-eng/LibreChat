@@ -1,7 +1,7 @@
 name: HIGHLANDER Staging Smoke
 on:
   push:
-    branches: [highlander/core-orchestration]
+    branches: [highlander/core-orchestration, highlander/railway-staging]
     paths:
       - '.github/workflows/highlander-staging-smoke.yml'
       - 'scripts/highlander/staging/**'

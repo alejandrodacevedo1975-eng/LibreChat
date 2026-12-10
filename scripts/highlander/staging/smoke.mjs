@@ -63,3 +63,49 @@ execFileSync('docker', [...compose, 'up', '-d', '--no-deps', 'app']);
 const command = await waitFor('/api/admin/highlander-guard/command', { token });
 assert.equal((await command.json()).budgetMicroUsd, 0);
 console.log('Synthetic registration, login, session continuity and owner COMMAND verified.');
+
+const otherEmail = 'highlander-outsider@synthetic.test';
+const otherPassword = randomBytes(24).toString('hex');
+requireStatus(await request('/api/auth/register', {
+  method: 'POST',
+  body: { email: otherEmail, name: 'Synthetic Outsider', password: otherPassword, confirm_password: otherPassword },
+}), [200, 201], 'outsider registration');
+const outsiderLogin = await request('/api/auth/login', {
+  method: 'POST', body: { email: otherEmail, password: otherPassword },
+});
+requireStatus(outsiderLogin, [200], 'outsider login');
+const { token: outsider } = await outsiderLogin.json();
+assert.ok(typeof outsider === 'string' && outsider !== token);
+const commandPath = '/api/admin/highlander-guard/command';
+requireStatus(await request(commandPath, { token: outsider }), [403], 'outsider COMMAND');
+requireStatus(await request(commandPath + '/interpret', {
+  token: outsider, method: 'POST', body: { instruction: 'Asigna a BUILDER: Crea una página' },
+}), [403], 'outsider interpretation');
+const ownerConfig = await request('/api/config', { token });
+const outsiderConfig = await request('/api/config', { token: outsider });
+requireStatus(ownerConfig, [200], 'owner startup config');
+requireStatus(outsiderConfig, [200], 'outsider startup config');
+assert.equal((await ownerConfig.json()).highlanderCommand, true);
+assert.equal((await outsiderConfig.json()).highlanderCommand, false);
+const missions = await request(commandPath + '/missions', { token });
+requireStatus(missions, [200], 'owner missions while queue disabled');
+assert.equal((await missions.json()).missions, null);
+requireStatus(await request(commandPath + '/missions', {
+  token, method: 'POST',
+  body: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', agents: ['builder'], instruction: 'Fixture' },
+}), [503], 'owner queue disabled');
+
+const isolation = `
+  test "$(stat -c %a /var/lib/highlander/command)" = 700
+  test "$(stat -c %a /var/lib/highlander/queue)" = 700
+  test ! -e /var/run/docker.sock
+  test "$MONGO_URI" = "mongodb://mongo:27017/highlander_command_staging"
+  test "$HIGHLANDER_ENGINEERING_QUEUE_ENABLED" = false
+  test ! -e "$HIGHLANDER_COMMAND_SUPERVISOR_GRANT"
+  test -z "\${OPENAI_API_KEY:-}"
+  test -z "\${GROQ_API_KEY:-}"
+  test -z "\${OPENROUTER_KEY:-}"
+  test -z "\${MUAPI_API_KEY:-}"
+`;
+execFileSync('docker', [...compose, 'exec', '-T', '--user', 'node', 'app', 'sh', '-ec', isolation]);
+console.log('Owner-only CITY flag, closed queue and private staging directories verified.');
