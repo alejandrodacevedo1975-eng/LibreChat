@@ -78,6 +78,11 @@ export function City({ onClose }: { onClose: () => void }) {
           <h2>{focused.toUpperCase()}</h2>
           <p>{t(labels[worker?.status ?? (selectedAgent?.[2] === 'scheduled' ? 'unknown' : selectedAgent?.[2] ?? 'unknown')] ?? labels.unknown)}</p>
           <dl>
+            <dt>{t('com_ui_city_last_checkpoint')}</dt>
+            <dd>{worker?.lastCheckpointAt == null ? missing :
+              <time dateTime={new Date(worker.lastCheckpointAt).toISOString()}>
+                {new Date(worker.lastCheckpointAt).toLocaleString()}
+              </time>}</dd>
             <dt>{t('com_ui_city_mission')}</dt><dd>{job?.instruction ?? missing}</dd>
             <dt>{t('com_ui_city_progress')}</dt><dd>{job ? `${job.mission.verified}/${job.mission.total}` : missing}</dd>
             <dt>{t('com_ui_city_cost')}</dt><dd>{job ? `USD ${job.mission.costMicroUsd / 1_000_000}` : missing}</dd>

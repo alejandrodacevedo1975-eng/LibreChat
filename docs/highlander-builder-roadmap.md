@@ -1,0 +1,46 @@
+# HIGHLANDER BUILDER profesional
+
+**Prioridad de producto.** Convertir BUILDER en una plataforma de creación de sitios y aplicaciones con dirección de arte, edición visual y por chat, código exportable y publicación controlada. Lovable, Bolt, v0, Framer y Webflow son referencias de alcance. Los diseños, componentes y contenidos de HIGHLANDER tendrán autoría propia.
+
+## Inventario de la rama staging
+
+| Capacidad | Disponible | Pendiente |
+| --- | --- | --- |
+| Generación por instrucciones y DESIGN | [Plan validado y compilador](../packages/api/src/highlander/autonomy/project.mts) para páginas HTML/CSS/JS con secciones, temas, servicios, catálogo, carrito local y calculadora. | Dirección de arte y sistema de diseño versionado, navegación multipágina, composiciones sectoriales y componentes con estados. |
+| Adaptabilidad y movimiento | El compilador establece una base adaptable y el piloto tiene cobertura de navegador. | Diseños completos por anchura, pruebas de tablet y teléfono real, animación coordinada y 3D opcional con alternativa estática. |
+| Vista previa, editor y versiones | [Vista previa interactiva aislada](../client/src/components/Chat/Input/HighlanderAutonomy.tsx), descarga, selector de revisiones y [memoria de trabajos](../packages/api/src/highlander/autonomy/chat.mts). | Editor visual, cambios por nodo aplicables desde el chat, restauración como nueva revisión y recuperación integral de recursos. |
+| Aplicaciones, datos, identidad y pagos | El piloto incluye interacciones del lado del cliente. HIGHLANDER dispone de autenticación de plataforma. | Backend generado, datos e identidad propios del proyecto, migraciones, comercio, checkout y webhooks. |
+| HIGHLANDER CODE y QA | [Transporte de ENGINEERING](../packages/api/src/highlander/engineering/workerProfiles.mts), [adaptadores](../packages/api/src/highlander/engineering/adapters.mts), verificación aislada y corrección acotada en pilotos. Los perfiles externos requieren una política explícita. | Ejecutores reales de OpenHands y Codex, QA independiente del autor del cambio y decisión de aceptación basada en pruebas. |
+| SEO, accesibilidad, seguridad y rendimiento | Inspección de archivos generados, límites e aislamiento del piloto. | Puertas de calidad por proyecto, metadatos y sitemap, auditoría de teclado y lectores, presupuestos de recursos y pruebas de permisos. |
+| Multimedia, publicación y dominios | STUDIO aporta multimedia en su flujo propio. BUILDER descarga artefactos. | Referencias de recursos aprobados, publicación con autorización, dominios verificados, TLS y reversión. |
+
+## Fases y criterios de salida
+
+1. **DESIGN dentro de BUILDER.** Evolucionar el plan existente a un árbol de páginas y componentes con identificadores estables, tokens, reglas adaptables y migración de planes previos. Crear tres paquetes originales como primera prueba: hostelería con menú y reservas, servicios profesionales con casos y captación, y catálogo comercial con búsqueda y fichas. Cada paquete define estructura, contenido, jerarquía tipográfica y estados propios. Exigir revisión de diseño y capturas en 360, 768 y 1440 px, cobertura del A14, navegación por teclado y ausencia de desbordamiento. Comprobar también 320 px en componentes críticos.
+2. **Edición visual y por chat.** Probar Puck como interfaz del mismo árbol de páginas. Aplicar ambos tipos de edición como operaciones validadas sobre una revisión base. Conservar el selector y la descarga actuales. Proteger la vista previa con el aislamiento existente y verificar que un fallo de edición no altere la última versión válida. Restaurar como nueva revisión y probar conflictos entre ediciones, persistencia y acceso entre cuentas.
+3. **Multimedia, animaciones y 3D.** Referenciar archivos aprobados de STUDIO mediante un contrato de recursos con metadatos, dimensiones y atribución. Empezar con CSS y añadir Motion donde haga falta coordinación. Cargar Three.js solo en bloques que lo requieran. Exigir modo de movimiento reducido, alternativa estática y medición del impacto en un dispositivo móvil representativo. Mantener el contenido principal legible antes de cargar efectos.
+4. **Aplicaciones completas.** Generar frontend y un backend TypeScript desde un contrato revisable. Probar primero reservas con datos sintéticos y PostgreSQL efímero. Evaluar autenticación propia del proyecto y roles en servidor. Para comercio, empezar con un simulador local y verificar importes en servidor, repetición de eventos e idempotencia. El SDK de pagos se evalúa aparte de la contratación y la activación comercial. La base de datos y las sesiones de HIGHLANDER quedan fuera de los proyectos generados.
+5. **HIGHLANDER CODE y QA.** Reusar ENGINEERING para funciones fuera de la biblioteca declarativa. Probar OpenHands y Codex sobre el mismo repositorio sintético y con los mismos límites. El motor propone un cambio y un verificador independiente ejecuta compilación, pruebas y comprobaciones de seguridad en otra copia. Guardar resultados y hashes en MEMORY y exponer estado en CITY. Mantener los motores externos desactivados hasta contar con ejecutores verificados y autorización de consumo cuando corresponda.
+6. **Publicación y dominios.** Añadir paquetes reproducibles y manifiestos de despliegue. Separar previsualización privada y publicación. Exigir aprobación del propietario, validar propiedad de dominio por DNS, habilitar TLS y probar que se puede volver a una versión anterior. Evaluar primero el alojamiento estático y separar el presupuesto de las aplicaciones con servidor.
+
+Aplicar controles de calidad desde la primera fase y repetirlos antes de publicar: títulos y descripciones por ruta, HTML semántico y salida indexable, navegación por teclado, contraste, aislamiento de datos y recursos, regresión visual y presupuestos de transferencia y JavaScript medidos con el mismo perfil de navegador. Conservar GUARD, FINANCE, MEMORY y CITY como controles compartidos.
+
+## Candidatos de código abierto
+
+Licencias verificadas en los repositorios oficiales. Antes de adoptar una versión, revisar dependencias transitivas y licencias de fuentes, iconos, fotos y objetos 3D por separado.
+
+| Uso | Candidato y licencia | Criterio de adopción |
+| --- | --- | --- |
+| Componentes | [Radix Primitives · MIT](https://github.com/radix-ui/primitives/blob/main/LICENSE) | Reusar primero componentes existentes. Incorporar primitivas donde simplifiquen foco, teclado o estados interactivos. Los estilos y composiciones serán propios. |
+| Edición React | [Puck · MIT](https://github.com/puckeditor/puck/blob/main/LICENSE) | Probar compatibilidad con React y con el esquema de BUILDER. Mantener persistencia, permisos y revisión en HIGHLANDER. |
+| Movimiento y 3D | [Motion · MIT](https://github.com/motiondivision/motion/blob/main/LICENSE.md), [Three.js · MIT](https://github.com/mrdoob/three.js/blob/dev/LICENSE) | Usar CSS como base. Evaluar el costo de carga y el rendimiento móvil antes de añadirlos a un componente. |
+| Datos e identidad | [PostgreSQL · PostgreSQL License](https://github.com/postgres/postgres/blob/master/COPYRIGHT), [Better Auth · MIT](https://github.com/better-auth/better-auth/blob/main/LICENSE.md) | Evaluar sobre una base efímera y por proyecto. Validar migraciones, sesiones y permisos de servidor. |
+| Pagos | [Stripe Node · MIT](https://github.com/stripe/stripe-node/blob/master/LICENSE), [stripe-mock · MIT](https://github.com/stripe/stripe-mock/blob/master/LICENSE) | El SDK tiene licencia permisiva. El servicio de cobro tiene términos y comisiones propios. El mock verifica forma de API. Las pruebas locales deben cubrir estados del negocio y webhooks. |
+| QA | [Playwright · Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE), [Lighthouse · Apache-2.0](https://github.com/GoogleChrome/lighthouse/blob/main/LICENSE), [axe-core · MPL-2.0](https://github.com/dequelabs/axe-core/blob/develop/LICENSE) | Reusar la automatización Chromium existente donde sea viable. Evaluar Playwright si reduce mantenimiento. Conservar avisos y cumplir MPL para archivos cubiertos al distribuirlos. |
+| Motores de código | [OpenHands · MIT](https://github.com/OpenHands/OpenHands/blob/main/LICENSE), [Codex · Apache-2.0](https://github.com/openai/codex/blob/main/LICENSE) | Reutilizar los adaptadores. El costo y los términos del modelo se evalúan por separado de la licencia del motor. |
+
+El primer entregable es una vista previa multipágina con tres composiciones sectoriales originales, edición por chat y visual, e historial restaurable. Su verificación inicial puede usar CI y datos sintéticos sin aprovisionar infraestructura externa. Animación avanzada, integraciones comerciales y publicación quedan respaldadas por pruebas y presupuestos propios de su fase.
+
+## Comprobación de la pasarela de COMMAND
+
+`node --test packages/api/qa/highlander-gateway.node.mjs` abre dos sockets temporales en `127.0.0.1` con credenciales sintéticas. El sandbox inicial denegó `listen` con `EPERM`. La misma prueba pasó con permiso local de loopback. Comprueba el rechazo de asignaciones y credenciales inválidas, el reenvío con cuerpo fijo y el rechazo después de revocar el grant. La prueba de CI conserva los sockets reales y los controles originales.

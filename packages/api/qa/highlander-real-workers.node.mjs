@@ -44,6 +44,8 @@ test('broker binds the approved URL and resolved address and labels instructions
 });
 
 test('external profiles fail closed and monitor distinguishes observed states', () => {
+  assert.throws(() => requireWorkerProfile('engineering', 'codex'), /external_worker_blocked/);
+  assert.throws(() => requireWorkerProfile('builder', 'codex'), /profile_invalid/);
   assert.throws(() => requireWorkerProfile('builder', 'openhands'), /profile_invalid/);
   assert.throws(() => requireWorkerProfile('builder', 'openmanus'), /external_worker_blocked/);
   assert.throws(() => requireWorkerProfile('research', 'agent-reach'), /external_worker_blocked/);
@@ -55,7 +57,7 @@ test('external profiles fail closed and monitor distinguishes observed states', 
     { status: 'completed', mission: { agents: ['builder'], cursor: 1, events: [] } },
   ], missionAgents, now);
   assert.deepEqual(states.map((state) => state.status),
-    ['working', 'active', 'finished', 'available', 'blocked', 'blocked', 'blocked']);
+    ['working', 'active', 'finished', 'available', 'blocked', 'blocked', 'blocked', 'blocked']);
 });
 
 test('broker cancellation stops waiting for DNS and never initiates HTTP', async () => {

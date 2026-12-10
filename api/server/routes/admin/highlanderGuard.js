@@ -56,7 +56,8 @@ if (commandReady) {
     const state = await command.view(id, role);
     const { readWorkerStates } = require('../agents/engineeringQueue');
     return res.json({ ...state, domains, budgetMicroUsd: 0,
-      workers: sameScope && readWorkerStates ? await readWorkerStates() : null });
+      workers: role === 'owner' && sameScope && readWorkerStates
+        ? await readWorkerStates({ user: id, tenant: commandTenant }) : null });
   }));
   const supervisorPath = process.env.HIGHLANDER_COMMAND_SUPERVISOR_GRANT;
   if (supervisorPath && isAbsolute(supervisorPath)) {

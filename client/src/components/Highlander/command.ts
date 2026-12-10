@@ -8,7 +8,8 @@ export type MissionDraft = { action: 'mission'; instruction: string; agents: Mis
 export type Draft = MissionDraft | { action: 'propose'; domain: string; summary: string; quoteMicroUsd: 0 };
 type Decision = { id: string; domain: string; summary: string; status: string };
 type State = { paused: boolean; pending: number; decisions?: Decision[];
-  workers: { agent: string; worker?: string; status: string }[] | null };
+  workers: { agent: string; worker?: string; status: string;
+    lastCheckpointAt?: number | null }[] | null };
 export type Mission = { id: string; status: string; instruction: string; diagnosis?: string;
   mission: { agents: MissionAgent[]; verified: number; total: number; currentAgent?: MissionAgent;
     costMicroUsd: number; results: { agent: string; evidence: string; provenance: string }[] } };

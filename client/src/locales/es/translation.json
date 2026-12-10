@@ -955,6 +955,7 @@
   "com_ui_city_error": "No se pudo completar la solicitud.",
   "com_ui_city_agents": "Agentes",
   "com_ui_city_detail": "Detalles del agente",
+  "com_ui_city_last_checkpoint": "Último punto de control",
   "com_ui_city_mission": "Misión",
   "com_ui_city_progress": "Progreso de la misión",
   "com_ui_city_cost": "Costo de la misión",

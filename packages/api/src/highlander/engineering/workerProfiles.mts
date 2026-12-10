@@ -1,6 +1,6 @@
 import type { MissionAgent, Ticket } from './queue.mjs';
 
-export const workerBindings = Object.freeze({ openmanus: 'builder', openhands: 'engineering', 'agent-reach': 'research' });
+export const workerBindings = Object.freeze({ openmanus: 'builder', openhands: 'engineering', codex: 'engineering', 'agent-reach': 'research' });
 export function requireWorkerProfile(agent: string, worker: string | undefined) {
   if (worker === undefined) return;
   if (!Object.hasOwn(workerBindings, worker) || workerBindings[worker as keyof typeof workerBindings] !== agent) {
@@ -20,8 +20,14 @@ export function summarizeWorkers(tickets: Pick<Ticket, 'status' | 'mission'>[], 
           m.events[m.events.length - 1]?.outcome === 'running' && now - (m.updatedAt ?? 0) <= 30_000;
       });
       const active = jobs.some((ticket) => ticket.status === 'building' || ticket.status === 'planned');
+      const checkpoints = jobs.flatMap((ticket) => ticket.mission?.events ?? [])
+        .filter((event) => event.agent === agent && Number.isSafeInteger(event.at) && event.at >= 0 && event.at <= now);
+      const latest = checkpoints.reduce<(typeof checkpoints)[number] | undefined>(
+        (last, event) => !last || event.at >= last.at ? event : last, undefined);
       return {
-        agent, status: working ? 'working' : active ? 'active' : jobs.length ? 'finished' : 'available',
+        agent,
+        lastCheckpointAt: latest?.at ?? null,
+        lastOutcome: latest?.outcome ?? null, status: working ? 'working' : active ? 'active' : jobs.length ? 'finished' : 'available',
         workingIsCheckpoint: working,
       };
     }),
@@ -50,6 +56,7 @@ type Receipt = {
 type WorkerPolicy = {
   authorize: (owner: Ticket['owner'], worker: Worker, mission: string) => boolean;
   finance: () => boolean;
+  provenance?: 'offline' | 'simulation';
   exchange: (request: MissionRequest, signal: AbortSignal) => Promise<Receipt>;
   verify: (receipt: Receipt, signal: AbortSignal) => Promise<boolean>;
 };
@@ -96,6 +103,6 @@ export function createMissionTransport(policy: WorkerPolicy) {
     const verified = await abortable(policy.verify(receipt, deadline), deadline);
     deadline.throwIfAborted();
     return { verified: verified === true, costMicroUsd: 0,
-      evidence: 'artifact_' + receipt.artifactDigest, provenance: 'offline' as const };
+      evidence: 'artifact_' + receipt.artifactDigest, provenance: policy.provenance ?? 'simulation' };
   };
 }

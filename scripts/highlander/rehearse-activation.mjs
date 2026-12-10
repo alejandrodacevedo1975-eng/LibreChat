@@ -15,6 +15,8 @@ const owner = { user: 'rehearsal-owner', tenant: 'rehearsal' };
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const oldEnabled = process.env.HIGHLANDER_COMMAND_ENABLED;
 const oldDirectory = process.env.HIGHLANDER_COMMAND_DIRECTORY;
+const oldOwner = process.env.HIGHLANDER_COMMAND_OWNER_ID;
+const oldTenant = process.env.HIGHLANDER_COMMAND_TENANT_ID;
 
 try {
   const [control, jobs, restoredControl, restoredJobs] =
@@ -26,6 +28,8 @@ try {
   const policy = commandStore(control);
   process.env.HIGHLANDER_COMMAND_ENABLED = 'true';
   process.env.HIGHLANDER_COMMAND_DIRECTORY = control;
+  process.env.HIGHLANDER_COMMAND_OWNER_ID = owner.user;
+  process.env.HIGHLANDER_COMMAND_TENANT_ID = owner.tenant;
   const memory = createJobMemory(jobs);
   const queue = createEngineeringQueue({
     directory: jobs, memory, authorize: (person) => person.user === owner.user && person.tenant === owner.tenant,
@@ -73,5 +77,9 @@ try {
   else process.env.HIGHLANDER_COMMAND_ENABLED = oldEnabled;
   if (oldDirectory === undefined) delete process.env.HIGHLANDER_COMMAND_DIRECTORY;
   else process.env.HIGHLANDER_COMMAND_DIRECTORY = oldDirectory;
+  if (oldOwner === undefined) delete process.env.HIGHLANDER_COMMAND_OWNER_ID;
+  else process.env.HIGHLANDER_COMMAND_OWNER_ID = oldOwner;
+  if (oldTenant === undefined) delete process.env.HIGHLANDER_COMMAND_TENANT_ID;
+  else process.env.HIGHLANDER_COMMAND_TENANT_ID = oldTenant;
   await rm(root, { recursive: true, force: true });
 }

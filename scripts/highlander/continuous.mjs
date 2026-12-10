@@ -24,14 +24,19 @@ async function readConfig(path) {
   }
 }
 
-export async function tickContinuous(directory, config, external, runNexus) {
+export async function tickContinuous(directory, config, external, runNexus, workerPolicy) {
   if (!isAbsolute(directory) || !config.owner || typeof config.owner.user !== 'string' ||
-      !config.owner.user || typeof config.owner.tenant !== 'string' || !config.owner.tenant ||
+      !config.owner.user || (config.owner.tenant !== null &&
+        (typeof config.owner.tenant !== 'string' || !config.owner.tenant)) ||
       !Array.isArray(config.agents) || !config.agents.length ||
       config.agents.some((agent) => !missionAgents.includes(agent))) {
     throw new Error('continuous_config_invalid');
   }
   const commandEnabled = process.env.HIGHLANDER_COMMAND_ENABLED === 'true';
+  if (commandEnabled && (config.owner.user !== process.env.HIGHLANDER_COMMAND_OWNER_ID ||
+      config.owner.tenant !== (process.env.HIGHLANDER_COMMAND_TENANT_ID || null))) {
+    throw new Error('continuous_command_scope_mismatch');
+  }
   const command = commandEnabled ? commandStore(process.env.HIGHLANDER_COMMAND_DIRECTORY ?? '') : null;
   const halted = async () => command ? await command.paused() || await command.revoked(config.owner.user) : false;
   if (await halted()) return { status: 'command_paused' };
@@ -50,7 +55,7 @@ export async function tickContinuous(directory, config, external, runNexus) {
     });
     const stopped = async (id) => await halted() || await queue.stopped(id);
     const dispatch = createContinuousWorkers({ directory: join(directory, 'continuous-jobs'),
-      config, guard, finance, stopped, runNexus });
+      config, guard, finance, stopped, runNexus, workerPolicy });
     const run = createContinuousSupervisor({ save: memory.save, stopped, guard, finance, dispatch });
     const belongs = (ticket) => Boolean(ticket.mission && authorize(ticket.owner) &&
       ((commandEnabled && ticket.scope === commandMissionScope) ||

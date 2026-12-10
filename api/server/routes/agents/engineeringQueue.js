@@ -34,7 +34,12 @@ if (enabled) {
   });
   const { summarizeMission } = require('../../../../packages/api/src/highlander/engineering/continuous.mts');
   const { summarizeWorkers } = require('../../../../packages/api/src/highlander/engineering/workerProfiles.mts');
-  readWorkerStates = async () => summarizeWorkers(await memory.list(), missionAgents);
+  readWorkerStates = async (person = { user: owner, tenant }) => {
+    if (person.user !== owner || person.tenant !== tenant) return null;
+    const tickets = (await memory.list()).filter((ticket) =>
+      ticket.owner?.user === person.user && ticket.owner?.tenant === person.tenant);
+    return summarizeWorkers(tickets, missionAgents);
+  };
   readEngineeringQueue = async () => (await memory.list()).slice(-128).map((ticket) => ({
     ...summarize(ticket),
     mission: summarizeMission(ticket),

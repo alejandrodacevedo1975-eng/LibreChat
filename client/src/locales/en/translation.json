@@ -679,6 +679,7 @@
   "com_ui_city_error": "Could not complete the request.",
   "com_ui_city_agents": "Agents",
   "com_ui_city_detail": "Agent details",
+  "com_ui_city_last_checkpoint": "Last checkpoint",
   "com_ui_city_mission": "Mission",
   "com_ui_city_progress": "Mission progress",
   "com_ui_city_cost": "Mission cost",
