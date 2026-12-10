@@ -4,13 +4,21 @@ import test from 'node:test';
 import { buildWeb } from '../src/highlander/autonomy/web.mts';
 import { dumpOfflineDom } from './highlander-autonomy-chromium.mjs';
 
+test('the BUILDER preview renders an isolated iframe inside its dialog', async () => {
+  const input = new URL('../../../client/src/components/Chat/Input/', import.meta.url);
+  const [autonomy, preview] = await Promise.all([
+    readFile(new URL('HighlanderAutonomy.tsx', input), 'utf8'),
+    readFile(new URL('HighlanderBuilderPreview.tsx', input), 'utf8'),
+  ]);
+  assert.match(autonomy, /<HighlanderBuilderPreview\b/);
+  const iframe = preview.match(/<iframe\b[\s\S]*?\/>/)?.[0] ?? '';
+  assert.match(iframe, /sandbox="allow-scripts"/);
+  assert.doesNotMatch(iframe, /allow-same-origin/);
+  assert.match(iframe, /referrerPolicy="no-referrer"/);
+  assert.match(iframe, /srcDoc=\{html\}/);
+});
+
 test('Chromium enforces the iframe isolation and rejects unapproved inline script', async () => {
-  const component = await readFile(
-    new URL('../../../client/src/components/Chat/Input/HighlanderAutonomy.tsx', import.meta.url), 'utf8',
-  );
-  assert.match(component, /sandbox="allow-scripts"/);
-  assert.doesNotMatch(component, /allow-same-origin/);
-  assert.match(component, /referrerPolicy="no-referrer"/);
   const html = buildWeb({ title: 'Counter' }).replace(
     '</html>', '<script>parent.postMessage("unsafe-script-executed","*")</script></html>',
   );
