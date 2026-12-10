@@ -117,6 +117,18 @@ test('a non-responsive transport releases the scheduler on cancellation', async 
 
 test('registered HTTP handlers enforce JWT, tenant, role and explicit owner decisions', async (t) => {
   const path = await directory(t);
+  const { writeFile } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const { join } = await import('node:path');
+  const auth = await import('../src/highlander/command/supervisor.mts');
+  const quota = await import('../src/highlander/command/quota.mts');
+  const token = 'e'.repeat(64);
+  const grantPath = join(path, 'test-grant.json');
+  await writeFile(grantPath, JSON.stringify({
+    id: 'supervisor', tenant: 'test', sha256: createHash('sha256').update(token).digest('hex'),
+    issuedAt: Date.now(), expiresAt: Date.now() + 60_000, tools: ['assign'],
+    presets: { sample: { instruction: 'Build a page', agents: ['builder'] } },
+  }), { mode: 0o600 });
   const routes = new Map();
   const router = {
     use() {},
@@ -139,6 +151,8 @@ test('registered HTTP handlers enforce JWT, tenant, role and explicit owner deci
     '~/server/services/Highlander/securityMonitor': {},
     '../agents/engineeringQueue': {},
     '../../../../packages/api/src/highlander/command/control.mts': control,
+    '../../../../packages/api/src/highlander/command/supervisor.mts': auth,
+    '../../../../packages/api/src/highlander/command/quota.mts': quota,
   };
   vm.runInNewContext(source, {
     process: { versions: process.versions, env: {
@@ -147,6 +161,7 @@ test('registered HTTP handlers enforce JWT, tenant, role and explicit owner deci
       HIGHLANDER_COMMAND_OWNER_ID: 'owner',
       HIGHLANDER_COMMAND_TENANT_ID: 'test',
       HIGHLANDER_COMMAND_SUPERVISOR_IDS: 'supervisor',
+      HIGHLANDER_COMMAND_SUPERVISOR_GRANT: grantPath,
       HIGHLANDER_COMMAND_AGENT_IDS: 'agent',
     } },
     module: {},
@@ -171,6 +186,12 @@ test('registered HTTP handlers enforce JWT, tenant, role and explicit owner deci
     try { return await next(); }
     finally { routes.set(method + ' /command', original); }
   }
+  const [assign] = routes.get('POST /command/supervisor/:tool');
+  const assignment = await assign({
+    is: () => true, get: (name) => name === 'Authorization' ? 'Bearer ' + token : undefined,
+    params: { tool: 'assign' }, body: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', preset: 'sample' },
+  }, { sendStatus: (status) => ({ status }) });
+  assert.equal(assignment.status, 403);
   assert.equal((await request('GET', 'supervisor', { bearer: '' })).status, 401);
   assert.equal((await request('GET', null)).status, 401);
   assert.equal((await request('GET', 'supervisor', { tenant: 'other' })).status, 403);
@@ -314,4 +335,38 @@ test('rate limit remains atomic across processes and survives process restart', 
   assert.equal(await worker(9, 1), 0);
   assert.equal(await worker(8, 1), 0);
   assert.equal(await worker(10, 1), 1);
+});
+
+test('the continuous CLI stays disabled with no queue approval', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp('/tmp/highlander-disabled-');
+  try {
+    const out = join(dir, 'output');
+    const result = spawnSync('/bin/sh', ['-c', 'exec "$1" "$2" > "$3"', 'sh', process.execPath,
+      fileURLToPath(new URL('../../../scripts/highlander/continuous.mjs', import.meta.url)), out], { env: {} });
+    assert.equal(result.status, 0);
+    assert.equal(JSON.parse(await readFile(out, 'utf8')).status, 'queue_disabled');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('CORE rechecks the stop after saving its checkpoint and before dispatch', async () => {
+  const { createContinuousSupervisor } = await import('../src/highlander/engineering/continuous.mts');
+  let paused = false;
+  let calls = 0;
+  const ticket = { id: 'test', owner: { user: 'owner', tenant: 'test' },
+    mission: { agents: ['builder', 'marketing'], cursor: 0, stepAttempts: 0, events: [] } };
+  const run = createContinuousSupervisor({
+    stopped: async () => paused, guard: () => true, finance: () => true,
+    save: async () => { paused = true; },
+    dispatch: async () => { calls++; throw new Error('unexpected_dispatch'); },
+  });
+  assert.equal((await run(ticket)).status, 'cancelled');
+  assert.equal(calls, 0);
+  assert.equal(ticket.mission.cursor, 0);
+  assert.equal(ticket.mission.events.at(-1).outcome, 'interrupted');
 });

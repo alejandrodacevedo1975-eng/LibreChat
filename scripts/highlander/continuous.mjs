@@ -73,6 +73,10 @@ export async function tickContinuous(directory, config, external, runNexus) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.env.HIGHLANDER_ENGINEERING_QUEUE_ENABLED !== 'true') {
+    console.log(JSON.stringify({ status: 'queue_disabled' }));
+    process.exit(0);
+  }
   const [, , directory, configPath] = process.argv;
   const stop = new AbortController();
   const cancel = () => stop.abort();

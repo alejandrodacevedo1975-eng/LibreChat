@@ -1,7 +1,7 @@
 name: HIGHLANDER COMMAND QA
 on:
   push:
-    branches: [highlander/core-orchestration]
+    branches: [highlander/core-orchestration, highlander/railway-staging]
   pull_request:
 permissions:
   contents: read

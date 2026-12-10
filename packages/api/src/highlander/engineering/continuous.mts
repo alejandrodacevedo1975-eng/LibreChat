@@ -47,6 +47,14 @@ export function createContinuousSupervisor(options: Options) {
       mission.stepAttempts++;
       event('running');
       await options.save(ticket);
+      const beforeDispatch = await evaluate();
+      if (beforeDispatch || !options.guard(ticket.owner, agent) || !options.finance()) {
+        event('interrupted');
+        await options.save(ticket);
+        return beforeDispatch
+          ? { status: beforeDispatch, diagnosis: 'continuous_stop' }
+          : { status: 'failed' as const, diagnosis: 'continuous_policy_denied' };
+      }
       const cancellation = new AbortController();
       const timeout = AbortSignal.timeout(Math.max(1, Math.min(30_000, mission.deadline - Date.now())));
       const signal = AbortSignal.any(external ? [external, timeout, cancellation.signal] : [timeout, cancellation.signal]);

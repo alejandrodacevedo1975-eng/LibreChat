@@ -85,6 +85,9 @@ if (commandReady) {
           }));
         }
         if (action.kind === 'assign') {
+          if (process.env.HIGHLANDER_COMMAND_DELEGATED_ASSIGNMENT_ENABLED !== 'true') {
+            return res.sendStatus(403);
+          }
           if (state.paused || !sameScope || !commandMissions) return res.sendStatus(503);
           const result = await commandMissions.submit(person, action.id, action.instruction, action.agents);
           return res.status(result.status).json({ id: result.ticket?.id });
