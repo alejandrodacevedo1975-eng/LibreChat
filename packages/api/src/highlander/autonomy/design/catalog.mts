@@ -23,7 +23,7 @@ export const designCatalog = {
     image: { file: 'hotel.webp', alt: 'Hotel iluminado junto a una piscina al anochecer', position: 'center 56%' },
   },
   jewelry: {
-    match: /\b(joyeri[ae]s?|joyas|alta joyeria|lujo|jewelry|fine jewellery)\b/,
+    match: /\b(joyeri[ae]s?|joyas|alta joyeria|marcas? de lujo|jewelry|fine jewellery)\b/,
     label: 'Joyería y objetos de lujo', headline: 'Piezas que guardan historias.',
     description: 'Formas precisas, materiales expresivos y detalles que se descubren de cerca.',
     action: 'Explorar la colección', featureTitle: 'El lenguaje de cada pieza',
