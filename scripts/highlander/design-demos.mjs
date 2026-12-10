@@ -14,7 +14,7 @@ export const demos = [
 export const sectorDemos = [
   ['restaurant', 'Restaurante llamado Brasa Serena'],
   ['realty', 'Inmobiliaria llamada Umbral Propiedades'],
-  ['commerce', 'Comercio electrónico con carrito llamado Línea Norte; productos: Bolsa Lino=28,Camisa Alba=64,Cuaderno Niebla=16'],
+  ['commerce', 'Comercio electrónico con carrito llamado Línea Norte; productos: Reloj Lino=64,Correa Alba=28,Estuche Niebla=16'],
   ['technology', 'Empresa tecnológica llamada Órbita Flujo'],
   ['portfolio', 'Portafolio profesional llamado Estudio Pliego'],
 ];

@@ -15,6 +15,7 @@ test('industry selection is bounded and persisted across general revisions', () 
     assert.deepEqual(inspect(plan, files, plan.sections), []);
     assert.match(bundle(plan, files), new RegExp('data-design="' + id + '"'));
   }
+  assert.deepEqual(interpret('Empresa tecnológica llamada Órbita').sections, ['intro']);
   assert.equal(interpret('Calculadora científica').design, undefined);
   assert.equal(validatePlan({ ...interpret(inputs[0][1]), design: '__proto__' }), false);
 });

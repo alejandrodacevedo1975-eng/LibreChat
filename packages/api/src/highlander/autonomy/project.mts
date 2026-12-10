@@ -56,7 +56,9 @@ export function interpret(instruction: string, previous?: ProjectPlan): ProjectP
   if (design === 'commerce' || /tienda|catalogo|shop|store/.test(text)) selected.add('catalog');
   if (/carrito|cart/.test(text)) { selected.add('catalog'); selected.add('cart'); }
   if (/calculadora|calculator|cientifica/.test(text)) selected.add('calculator');
-  if (/empresa|empresarial|servicios|business/.test(text)) selected.add('services');
+  if (design === 'services' || /servicios/.test(text) || (!design && /empresa|empresarial|business/.test(text))) {
+    selected.add('services');
+  }
   if (/contacto|contact/.test(text)) selected.add('contact');
   const theme = /verde|green/.test(text) ? 'forest' :
     /morado|purple/.test(text) ? 'plum' : /azul|blue/.test(text) ? 'ocean' : previous?.theme ?? 'ocean';
