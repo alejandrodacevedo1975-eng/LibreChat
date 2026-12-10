@@ -1,0 +1,117 @@
+name: Verify Build and Staging Chat Tools for 59ddf7d0
+on:
+  push:
+    branches: [highlander/ci-verify-59ddf7d0]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 59ddf7d04bfee347e2ea529e28a834bb74b29ab8
+          persist-credentials: false
+      - name: Verify authorized checkout SHA
+        run: test "$(git rev-parse HEAD)" = 59ddf7d04bfee347e2ea529e28a834bb74b29ab8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test persistent attachment startup across containers
+        run: |
+          set -eu
+          volume="highlander-storage-${GITHUB_RUN_ID}"
+          docker volume create "$volume"
+          trap 'docker volume rm "$volume" >/dev/null 2>&1 || true' EXIT
+          for phase in write read; do
+            docker run --rm -e RAILWAY_VOLUME_MOUNT_PATH=/data -e PHASE="$phase" \
+              -v "$volume:/data" \
+              -v "$PWD/scripts/highlander-storage-start.sh:/storage-start.sh:ro" \
+              node:20-alpine sh -ec '
+                apk add --no-cache su-exec >/dev/null
+                mkdir -p /app/client/public/images /app/uploads
+                chown -R node:node /app
+                exec sh /storage-start.sh sh -ec '"'"'
+                  test "$(id -u)" = 1000
+                  test "$(readlink /app/client/public/images)" = /data/images
+                  test "$(readlink /app/uploads)" = /data/uploads
+                  if [ "$PHASE" = write ]; then
+                    echo image > /app/client/public/images/test
+                    echo document > /app/uploads/test
+                  else
+                    test "$(cat /app/client/public/images/test)" = image
+                    test "$(cat /app/uploads/test)" = document
+                  fi
+                '"'"'
+              '
+          done
+      - run: node --test api/server/services/Highlander/imageEditing.test.cjs api/server/services/Highlander/qa/demoImage.node.cjs api/server/services/Highlander/qa/demoVideo.node.cjs
+      - run: npm ci --no-audit --no-fund
+      - run: npm run frontend
+      - name: FINANCE integration with disposable MongoDB
+        run: |
+          set -eu
+          docker run --rm -d --name highlander-finance-ci -p 127.0.0.1:27019:27019 mongo:8.0 --replSet highlander-ci --bind_ip_all --port 27019
+          trap 'docker rm -f highlander-finance-ci >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do
+            if docker exec highlander-finance-ci mongosh --port 27019 --quiet --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | grep -qx 1; then break; fi
+            sleep 1
+          done
+          docker exec highlander-finance-ci mongosh --port 27019 --quiet --eval 'rs.initiate({_id:"highlander-ci",members:[{_id:0,host:"127.0.0.1:27019"}]})'
+          for i in $(seq 1 60); do
+            if docker exec highlander-finance-ci mongosh --port 27019 --quiet --eval 'db.hello().isWritablePrimary' 2>/dev/null | grep -qx true; then break; fi
+            sleep 1
+          done
+          cd api
+          node --test server/services/Highlander/qa/finance.mongo.cjs
+      - name: Test GUARD HTTP route authorization
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/highlanderGuard.spec.js
+      - name: Test missing local image handling
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/services/Files/Local/__tests__/images-missing.spec.js
+      - name: Test HIGHLANDER attachments
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false AttachFileMenu.spec.tsx AttachFileChat.spec.tsx useAttachments.spec.tsx
+      - name: Test microphone availability
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false AudioRecorder.spec.tsx useSpeechToTextBrowser.spec.ts
+      - name: Test administrative session refresh
+        run: cd api && npm test -- --runInBand --watch=false --coverage=false server/routes/admin/auth.refresh.test.js
+      - name: Test STUDIO report and MuAPI receipt controls without providers
+        run: node --test api/server/services/Highlander/qa/guard.node.cjs packages/api/src/highlander/autonomy/studio.node.cjs
+      - name: Test native installation button
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false InstallHighlander.spec.tsx
+      - name: Test HIGHLANDER plan catalog
+        run: cd client && npx --no-install jest --runInBand --watch=false --coverage=false HighlanderPlans.spec.tsx
+      - name: Verify HIGHLANDER PWA manifest and icons
+        run: |
+          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('client/dist/manifest.webmanifest'));if(m.name!=='HIGHLANDER AI'||m.short_name!=='HIGHLANDER'||m.display!=='standalone')throw Error('Invalid PWA branding');for(const i of m.icons){const b=fs.readFileSync('client/dist/'+i.src);const [x,y]=i.sizes.split('x').map(Number);if(b.readUInt32BE(16)!==x||b.readUInt32BE(20)!==y)throw Error('Invalid icon '+i.src)}if(!fs.existsSync('client/dist/sw.js'))throw Error('Missing service worker');console.log('PWA manifest, icons and service worker OK')"
+      - run: git rev-parse HEAD > highlander-build-commit.txt
+      - run: tar -czf highlander-build.tar.gz packages/data-provider/dist packages/data-schemas/dist packages/api/dist packages/client/dist client/dist highlander-build-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: highlander-build
+          path: highlander-build.tar.gz
+          retention-days: 7
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 59ddf7d04bfee347e2ea529e28a834bb74b29ab8
+          persist-credentials: false
+      - name: Verify authorized checkout SHA
+        run: test "$(git rev-parse HEAD)" = 59ddf7d04bfee347e2ea529e28a834bb74b29ab8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run frontend
+      - name: Verify web credentials and code signing contracts
+        working-directory: packages/api
+        run: npx --no-install jest --runInBand --coverage=false --runTestsByPath src/web/web.spec.ts src/auth/codeapi.spec.ts
+      - name: Verify file search and the code tool authentication path
+        working-directory: api
+        run: npx --no-install jest --runInBand --coverage=false --runTestsByPath test/app/clients/tools/util/fileSearch.test.js server/controllers/__tests__/tools.verifyToolAuth.spec.js
+      - name: Verify chat controls and artifact logic
+        working-directory: client
+        run: |
+          npx --no-install jest --runInBand --coverage=false --runTestsByPath             src/components/Chat/Input/__tests__/SkillsCommand.spec.tsx             src/components/SidePanel/Agents/__tests__/FileSearch.spec.tsx             src/components/Chat/Messages/Content/__tests__/WebSearch.test.tsx             src/hooks/Artifacts/__tests__/useArtifacts.test.ts
