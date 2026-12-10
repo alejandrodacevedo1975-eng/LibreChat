@@ -38,6 +38,7 @@ export const designCatalog = {
     action: 'Descubrir la propuesta', featureTitle: 'Alrededor de la mesa',
     features: ['Carta de temporada', 'Bebidas y sobremesa', 'Encuentros privados'],
     palette: ['#fcf0d9', '#352018', '#873b28', '#f0dfbe'], typography: 'serif', composition: 'centered',
+    image: { file: 'restaurant.webp', alt: 'Comedor cálido con mesas de madera y luminarias', position: 'center' },
   },
   realty: {
     match: /\b(inmobiliarias?|inmuebles|propiedades|real estate)\b/,
@@ -46,6 +47,7 @@ export const designCatalog = {
     action: 'Explorar propiedades', featureTitle: 'Encuentra tu espacio',
     features: ['Viviendas', 'Espacios comerciales', 'Acompañamiento'],
     palette: ['#ecf0e8', '#182821', '#315f4b', '#dfe7dc'], typography: 'sans', composition: 'sidebar',
+    image: { file: 'realty.webp', alt: 'Residencia contemporánea de dos niveles rodeada de vegetación', position: 'center' },
   },
   commerce: {
     match: /\b(comercio electronico|e-commerce|ecommerce|tienda online|tienda en linea)\b/,
@@ -54,6 +56,7 @@ export const designCatalog = {
     action: 'Ver la selección', featureTitle: 'Descubre la tienda',
     features: ['Novedades', 'Selección destacada', 'Compra y cuidados'],
     palette: ['#fff9e4', '#211e18', '#754408', '#f7e5aa'], typography: 'sans', composition: 'grid',
+    image: { file: 'commerce.webp', alt: 'Reloj minimalista sobre un fondo claro', position: 'center' },
   },
   services: {
     match: /\b(servicios profesionales|consultori[ae]|consultora|asesoria|bufete|despacho)\b/,
@@ -79,6 +82,7 @@ export const designCatalog = {
     action: 'Ver proyectos', featureTitle: 'Trabajo seleccionado',
     features: ['Proyectos recientes', 'Proceso creativo', 'Colaboraciones'],
     palette: ['#f2ede9', '#252440', '#524776', '#e6dcef'], typography: 'serif', composition: 'atelier',
+    image: { file: 'portfolio.webp', alt: 'Mesa de trabajo con pantalla, cuaderno y objetos de diseño', position: 'center' },
   },
 } as const satisfies Record<string, DesignProfile>;
 

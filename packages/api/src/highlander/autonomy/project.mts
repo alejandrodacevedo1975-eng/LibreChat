@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDesignId, selectDesign } from './design/catalog.mts';
+import { designDirections, selectDirection } from './design/experiences.mts';
+import type { DesignDirection } from './design/experiences.mts';
 import { designProject } from './design/render.mts';
 import type { DesignId } from './design/catalog.mts';
 
@@ -8,6 +10,7 @@ export type Section = (typeof sections)[number];
 export type ProjectPlan = {
   title: string;
   design?: DesignId;
+  designDirection?: DesignDirection;
   theme: 'ocean' | 'forest' | 'plum';
   sections: Section[];
   products: { name: string; price: number }[];
@@ -29,7 +32,8 @@ export function validatePlan(candidate: unknown): candidate is ProjectPlan {
   if (!candidate || typeof candidate !== 'object') return false;
   const plan = candidate as ProjectPlan;
   return typeof plan.title === 'string' && plan.title.trim().length > 0 && plan.title.length <= 100 &&
-    (plan.design === undefined || isDesignId(plan.design)) && Object.keys(colors).includes(plan.theme) && Array.isArray(plan.sections) &&
+    (plan.design === undefined || isDesignId(plan.design)) &&
+    (plan.designDirection === undefined || (!!plan.design && designDirections.includes(plan.designDirection))) && Object.keys(colors).includes(plan.theme) && Array.isArray(plan.sections) &&
     plan.sections.length > 0 && plan.sections.length <= sections.length &&
     new Set(plan.sections).size === plan.sections.length &&
     plan.sections.every((section) => sections.includes(section)) &&
@@ -47,8 +51,9 @@ export function interpret(instruction: string, previous?: ProjectPlan): ProjectP
   const text = instruction.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const title = /(?:llamad[ao]|t[ií]tulo|named)\s*[: ]\s*["«]?([^"»\n.,;]+)/iu.exec(instruction)?.[1]?.trim();
   const design = selectDesign(text) ?? previous?.design;
+  const designDirection = design ? selectDirection(text) ?? previous?.designDirection : undefined;
   const selected = new Set<Section>(previous?.sections ?? ['intro']);
-  if (/tienda|catalogo|shop|store/.test(text)) selected.add('catalog');
+  if (design === 'commerce' || /tienda|catalogo|shop|store/.test(text)) selected.add('catalog');
   if (/carrito|cart/.test(text)) { selected.add('catalog'); selected.add('cart'); }
   if (/calculadora|calculator|cientifica/.test(text)) selected.add('calculator');
   if (/empresa|empresarial|servicios|business/.test(text)) selected.add('services');
@@ -65,6 +70,7 @@ export function interpret(instruction: string, previous?: ProjectPlan): ProjectP
     .split(',').slice(0, 12).map((item) => item.trim().slice(0, 60)).filter(Boolean);
   return {
     ...(design ? { design } : {}),
+    ...(designDirection ? { designDirection } : {}),
     products: products?.length ? products : previous?.products ?? [
       { name: 'Cuaderno', price: 12 }, { name: 'Lámpara', price: 25 },
     ],
@@ -128,12 +134,12 @@ export function compile(plan: ProjectPlan): ProjectFiles {
   const services = plan.services.map((service) => `<li>${escape(service)}</li>`).join('');
   const content = {
     ...markup,
-    catalog: `<section><h2>Catálogo</h2><ul>${products}</ul></section>`,
+    catalog: `<section${plan.design === 'commerce' ? ' id="catalog"' : ''}><h2>Catálogo</h2><ul>${products}</ul></section>`,
     services: `<section id="services"><h2>Servicios</h2><ul>${services}</ul></section>`,
   };
   const parts = plan.sections.filter((section) => !plan.design || section !== 'intro')
     .map((section) => content[section]).join('\n');
-  const design = plan.design ? designProject(plan.design, title, parts) : undefined;
+  const design = plan.design ? designProject(plan.design, title, parts, plan.designDirection) : undefined;
   return {
     'index.html': [
       '<!doctype html><html lang="es"><meta charset="utf-8">',

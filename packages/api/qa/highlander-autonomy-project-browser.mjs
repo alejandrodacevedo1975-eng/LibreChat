@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { bundle, compile, interpret } from '../src/highlander/autonomy/project.mts';
-import { demos, instrumentDesign } from '../../../scripts/highlander/design-demos.mjs';
+import { demos, instrumentDesign, sectorDemos } from '../../../scripts/highlander/design-demos.mjs';
 import { dumpOfflineDom } from './highlander-autonomy-chromium.mjs';
 
 const examples = [
@@ -48,7 +48,7 @@ for (const { name, instruction, probe } of examples) {
   });
 }
 
-for (const [name, instruction] of demos) {
+for (const [name, instruction] of [...demos, ...sectorDemos]) {
   for (const width of [360, 768, 1440]) {
     test(name + ' layout and navigation at ' + width + 'px', async () => {
       const plan = interpret(instruction);

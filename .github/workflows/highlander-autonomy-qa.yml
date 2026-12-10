@@ -1,7 +1,7 @@
 name: HIGHLANDER Autonomy QA
 on:
   push:
-    branches: [highlander/core-orchestration, highlander/railway-staging]
+    branches: [highlander/core-orchestration, highlander/railway-staging, highlander/design-qa]
     paths:
       - 'packages/api/src/highlander/autonomy/**'
       - 'packages/api/qa/highlander-autonomy-*.node.*'

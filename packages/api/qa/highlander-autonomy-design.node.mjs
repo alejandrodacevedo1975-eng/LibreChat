@@ -2,17 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundle, compile, inspect, interpret, validatePlan } from '../src/highlander/autonomy/project.mts';
 import { designCatalog } from '../src/highlander/autonomy/design/catalog.mts';
-import { demos } from '../../../scripts/highlander/design-demos.mjs';
+import { demos, sectorDemos } from '../../../scripts/highlander/design-demos.mjs';
 
 test('industry selection is bounded and persisted across general revisions', () => {
-  const inputs = [
-    ...demos,
-    ['restaurant', 'Crea un restaurante llamado Bocado'],
-    ['realty', 'Haz una inmobiliaria llamada Umbral'],
-    ['commerce', 'Un comercio electrónico llamado Norte'],
-    ['technology', 'Una empresa tecnológica llamada Lumen'],
-    ['portfolio', 'Un portafolio profesional llamado Trazo'],
-  ];
+  const inputs = [...demos, ...sectorDemos];
   for (const [id, input] of inputs) {
     const plan = interpret(input);
     assert.equal(plan.design, id);
@@ -27,7 +20,7 @@ test('industry selection is bounded and persisted across general revisions', () 
 });
 
 test('design output remains local, escaped, within budget and fails verification if modified', () => {
-  for (const [, instruction] of demos) {
+  for (const [, instruction] of [...demos, ...sectorDemos]) {
     const plan = { ...interpret(instruction), title: '<img src=x onerror=alert(1)>' };
     const files = compile(plan);
     const html = bundle(plan, files);
@@ -63,3 +56,20 @@ test('text and accent tokens meet WCAG AA text contrast over both backgrounds', 
 function colorPair(background, foreground) {
   return background + ' and ' + foreground;
 }
+
+test('sector composition and interactions remain distinct and direction persists in revisions', () => {
+  const expected = [/class="tasting"/, /class="listing"/, /id="catalog"/, /class="system-stack"/, /class="case-list"/];
+  for (const [index, [id, instruction]] of sectorDemos.entries()) {
+    const plan = interpret(instruction);
+    const visual = interpret('composición visual', plan);
+    const editorial = interpret('estilo editorial', visual);
+    assert.equal(interpret('Agrega contacto', visual).designDirection, 'visual');
+    assert.equal(visual.design, id);
+    assert.equal(editorial.designDirection, 'editorial');
+    assert.equal(validatePlan({ ...visual, designDirection: 'unknown' }), false);
+    const html = compile(visual)['index.html'];
+    assert.match(html, expected[index]);
+    assert.match(html, /direction-visual/);
+    assert.doesNotMatch(compile(editorial)['index.html'], /direction-visual/);
+  }
+});
