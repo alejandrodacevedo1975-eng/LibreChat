@@ -81,6 +81,13 @@ requireStatus(await request(commandPath, { token: outsider }), [403], 'outsider 
 requireStatus(await request(commandPath + '/interpret', {
   token: outsider, method: 'POST', body: { instruction: 'Asigna a BUILDER: Crea una página' },
 }), [403], 'outsider interpretation');
+requireStatus(await request(commandPath, {
+  token: outsider, method: 'POST',
+  body: { action: 'decide', id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', approved: true },
+}), [403], 'outsider approval');
+requireStatus(await request(commandPath + '/missions', { token: outsider }), [403], 'outsider missions');
+requireStatus(await request(commandPath + '/reports/2026-12-10', { token: outsider }), [403], 'outsider report');
+
 const ownerConfig = await request('/api/config', { token });
 const outsiderConfig = await request('/api/config', { token: outsider });
 requireStatus(ownerConfig, [200], 'owner startup config');

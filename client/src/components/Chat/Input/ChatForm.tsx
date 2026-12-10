@@ -174,6 +174,9 @@ const ChatForm = memo(function ChatForm({
   const command = useCommand(startupConfig?.highlanderCommand === true);
   const [commandDenied, setCommandDenied] = useState(false);
   const commandDraft = command.preview.data;
+  const commandFailed = commandDenied || command.preview.isError || command.submit.isError;
+  const showCommandDraft = command.available && !!commandDraft && !command.preview.isLoading;
+  const showCommandFeedback = commandFailed || command.submit.isSuccess || showCommandDraft;
 
   const submitChat = (data: { text: string }) => {
     const text = data.text.trim();
@@ -298,26 +301,39 @@ const ChatForm = memo(function ChatForm({
           : 'sm:mb-10',
       )}
     >
-      <div className="relative flex h-full flex-1 items-stretch md:flex-col">
+      <div
+        className={cn(
+          'relative flex h-full min-w-0 flex-1 items-stretch md:flex-col',
+          showCommandFeedback && 'flex-col',
+        )}
+      >
         <EngineeringQueue state={engineering} />
-        {(commandDenied || command.preview.isError || command.submit.isError) && (
-          <p className="text-sm text-text-primary" role="alert">{localize('com_ui_city_command_error')}</p>
-        )}
-        {command.submit.isSuccess && (
-          <p className="text-sm text-text-primary" role="status">{localize('com_ui_city_saved')}</p>
-        )}
-        {command.available && commandDraft && !command.preview.isLoading && (
-          <section className="w-full text-sm text-text-primary" aria-live="polite">
-            <p>COMMAND · {commandDraft.action === 'mission'
-              ? `${commandDraft.agents.join(', ').toUpperCase()} — ${commandDraft.instruction}`
-              : `${commandDraft.domain} — ${commandDraft.summary}`}</p>
-            <button type="button" className="mr-3 underline" disabled={command.submit.isLoading}
-              onClick={() => command.submit.mutate(commandDraft, { onSuccess: () => command.preview.reset() })}>
-              {localize('com_ui_city_confirm')}
-            </button>
-            <button type="button" className="underline" disabled={command.submit.isLoading}
-              onClick={() => command.preview.reset()}>{localize('com_ui_city_cancel')}</button>
-          </section>
+        {showCommandFeedback && (
+          <div className="w-full min-w-0 text-sm text-text-primary [overflow-wrap:anywhere]">
+            {commandFailed && (
+              <p role="alert">{localize('com_ui_city_command_error')}</p>
+            )}
+            {command.submit.isSuccess && (
+              <p role="status">{localize('com_ui_city_saved')}</p>
+            )}
+            {showCommandDraft && commandDraft && (
+              <section aria-live="polite">
+                <p>
+                  COMMAND · {commandDraft.action === 'mission'
+                    ? `${commandDraft.agents.join(', ').toUpperCase()} — ${commandDraft.instruction}`
+                    : `${commandDraft.domain} — ${commandDraft.summary}`}
+                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <button type="button" className="max-w-full underline" disabled={command.submit.isLoading}
+                    onClick={() => command.submit.mutate(commandDraft, { onSuccess: () => command.preview.reset() })}>
+                    {localize('com_ui_city_confirm')}
+                  </button>
+                  <button type="button" className="max-w-full underline" disabled={command.submit.isLoading}
+                    onClick={() => command.preview.reset()}>{localize('com_ui_city_cancel')}</button>
+                </div>
+              </section>
+            )}
+          </div>
         )}
         <HighlanderAutonomy key={autonomy.key + (autonomy.job?.id ?? '')} state={autonomy} />
         <div className={cn('flex w-full items-center', isRTL && 'flex-row-reverse')}>
