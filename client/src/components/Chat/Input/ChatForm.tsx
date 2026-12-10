@@ -22,7 +22,7 @@ import {
   useFocusChatEffect,
 } from '~/hooks';
 import { EngineeringQueue, useEngineeringQueue } from './EngineeringQueue';
-import { HighlanderAutonomy, useHighlanderAutonomy } from './HighlanderAutonomy';
+import { hasAutonomyFeedback, HighlanderAutonomy, useHighlanderAutonomy } from './HighlanderAutonomy';
 import { useCommand } from '~/components/Highlander/command';
 import PendingManualSkillsChips from './PendingManualSkillsChips';
 import { cn, getModelSpec, removeFocusRings } from '~/utils';
@@ -304,7 +304,7 @@ const ChatForm = memo(function ChatForm({
       <div
         className={cn(
           'relative flex h-full min-w-0 flex-1 items-stretch md:flex-col',
-          showCommandFeedback && 'flex-col',
+          (showCommandFeedback || hasAutonomyFeedback(autonomy)) && 'flex-col',
         )}
       >
         <EngineeringQueue state={engineering} />

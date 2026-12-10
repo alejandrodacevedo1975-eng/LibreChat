@@ -1,0 +1,120 @@
+.highlander-builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.highlander-builder-actions button,
+.highlander-builder-preview button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.5rem;
+}
+
+.highlander-builder-preview {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--surface-primary);
+}
+
+.highlander-builder-preview[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+body:has(.highlander-builder-preview[open]) {
+  overflow: hidden;
+}
+
+.highlander-builder-preview__header {
+  padding: max(0.375rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+    0.375rem max(0.5rem, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--border-light);
+}
+
+.highlander-builder-preview__heading,
+.highlander-builder-preview__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.highlander-builder-preview__heading {
+  justify-content: space-between;
+  padding-bottom: 0.375rem;
+}
+
+.highlander-builder-preview__heading h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.highlander-builder-preview__toolbar {
+  flex-wrap: wrap;
+}
+
+.highlander-builder-preview button[aria-pressed='true'],
+.highlander-builder-actions button:first-child {
+  background: var(--surface-secondary);
+  font-weight: 600;
+}
+
+.highlander-builder-preview__canvas {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  background: var(--surface-secondary);
+}
+
+.highlander-builder-preview__canvas > p {
+  padding: 1rem;
+}
+
+.highlander-builder-preview__frame {
+  height: 100%;
+  display: block;
+  max-width: none;
+  margin-inline: auto;
+  border: 0;
+  background: white;
+}
+
+@media (max-width: 480px) {
+  .highlander-builder-preview__toolbar button {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+  }
+}
+
+.highlander-builder-actions button:focus-visible,
+.highlander-builder-preview button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@media (max-width: 480px) {
+  .highlander-builder-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .highlander-builder-actions button:first-child,
+  .highlander-builder-actions button:last-child:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}

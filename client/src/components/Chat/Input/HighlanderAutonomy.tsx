@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiBaseUrl, request } from 'librechat-data-provider';
 import { useLocalize } from '~/hooks';
 import { useAuthContext } from '~/hooks/AuthContext';
+import { HighlanderBuilderPreview } from './HighlanderBuilderPreview';
 
 type Status = 'planned' | 'building' | 'verifying' | 'completed' | 'failed' | 'cancelled';
 type Job = { id: string; status: Status; scope: string; projectId?: string; revision?: number };
@@ -55,6 +56,10 @@ const statuses = {
   cancelled: 'com_ui_highlander_autonomy_cancelled',
 } as const;
 
+export function hasAutonomyFeedback(state: ReturnType<typeof useHighlanderAutonomy>) {
+  return state.available && Boolean(state.job || state.start.isLoading || state.error);
+}
+
 export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHighlanderAutonomy> }) {
   const localize = useLocalize();
   const [showPreview, setShowPreview] = useState(false);
@@ -101,9 +106,9 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
     }
   }
 
-  if (!state.available || (!state.job && !state.start.isLoading && !state.error)) return null;
+  if (!hasAutonomyFeedback(state)) return null;
   return (
-    <section className="w-full text-sm text-text-primary" aria-live="polite">
+    <section className="w-full min-w-0 space-y-1 text-sm text-text-primary [overflow-wrap:anywhere]" aria-live="polite">
       {current && <p>{localize(statuses[current.status])}</p>}
       {(versions.data?.versions.length ?? 0) > 1 && (
         <label>
@@ -120,7 +125,7 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
         </label>
       )}
       {state.start.isLoading && <p>{localize(statuses.planned)}</p>}
-      {(state.error || preview.isError || downloadError) && (
+      {(state.error || downloadError) && (
         <p role="alert">{localize('com_ui_highlander_autonomy_error')}</p>
       )}
       {latestId && active(state.job) && (
@@ -129,27 +134,25 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
         </button>
       )}
       {ready && (
-        <div className="flex gap-4">
-          <button type="button" className="underline" aria-expanded={showPreview} onClick={() => setShowPreview(!showPreview)}>
+        <div className="highlander-builder-actions">
+          <button type="button" aria-haspopup="dialog" onClick={() => setShowPreview(true)}>
             {localize('com_ui_highlander_autonomy_preview')}
           </button>
-          <button type="button" className="underline" onClick={() => void download()}>
+          <button type="button" onClick={() => void download()}>
             {localize('com_ui_highlander_autonomy_download')}
           </button>
           {current?.projectId && (
-            <button type="button" className="underline" onClick={() => void download(true)}>
+            <button type="button" onClick={() => void download(true)}>
               {localize('com_ui_highlander_autonomy_files')}
             </button>
           )}
         </div>
       )}
-      {ready && showPreview && preview.data && (
-        <iframe
-          className="h-56 w-full rounded border"
-          title={localize('com_ui_highlander_autonomy_preview')}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          srcDoc={preview.data.html}
+      {ready && showPreview && (
+        <HighlanderBuilderPreview
+          html={preview.data?.html}
+          error={preview.isError}
+          onClose={() => setShowPreview(false)}
         />
       )}
     </section>
