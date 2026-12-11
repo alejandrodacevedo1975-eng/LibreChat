@@ -1,0 +1,64 @@
+.highlander-admin {
+  color-scheme: dark;
+  box-sizing: border-box;
+  width: min(1180px, calc(100% - 1rem));
+  max-height: calc(100dvh - 1rem);
+  margin: auto;
+  padding: clamp(0.85rem, 3vw, 2rem);
+  overflow: auto;
+  color: #f2f5fb;
+  background: radial-gradient(ellipse at 85% 0%, #1b2440 0%, transparent 45%), #000;
+  border: 1px solid #2c3550;
+  border-radius: 22px;
+  box-shadow: 0 0 80px #050a18;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.highlander-admin *, .highlander-admin *::before, .highlander-admin *::after { box-sizing: border-box; }
+.highlander-admin::backdrop { background: #000000d9; backdrop-filter: blur(5px); }
+.hla-head, .hla-row, .hla-banner { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.hla-head p { margin: 0; color: #83e1f0; letter-spacing: 0.32em; font-size: 0.78rem; font-weight: 650; }
+.hla-head h1 { margin: 0.2rem 0; color: #fff; font-size: clamp(1.7rem, 6vw, 3.2rem); line-height: 1; letter-spacing: -0.04em; }
+.hla-head span, .hla-muted { color: #b4c0d8; }
+.hla-muted { font-size: 0.86rem; }
+.hla-banner { margin: 1rem 0; padding: 0.7rem 1rem; border-radius: 12px; border: 1px solid #2f3a58; background: #0c1222; }
+.hla-danger { border-color: #ff6b6b !important; background: #2a0b0e !important; }
+.hla-ok { border-color: #3ccf91 !important; background: #08221a !important; }
+.hla-tabs { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.3rem; border-bottom: 1px solid #222b42; }
+.highlander-admin button { border: 1px solid #3b4d75; border-radius: 9px; background: #121b31; padding: 0.5rem 0.8rem; color: inherit; cursor: pointer; white-space: nowrap; }
+.highlander-admin button:disabled { opacity: 0.5; cursor: default; }
+.highlander-admin button:focus-visible, .highlander-admin input:focus-visible, .highlander-admin select:focus-visible { outline: 2px solid #83e1f0; outline-offset: 2px; }
+.hla-tabs button[aria-selected="true"] { border-color: #83e1f0; background: #10304a; color: #fff; }
+.hla-btn-danger { border-color: #ff6b6b !important; background: #4a1016 !important; }
+.hla-body { padding-top: 1rem; }
+.hla-stack { display: grid; gap: 0.9rem; min-width: 0; }
+.hla-stack h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
+.hla-stack h3 { margin: 0.4rem 0 0; font-size: 1rem; font-weight: 650; color: #d9e4f7; }
+.hla-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.6rem; }
+.hla-cards article { display: grid; gap: 0.2rem; padding: 0.8rem; border: 1px solid #263150; border-radius: 14px; background: #0a1020; min-width: 0; overflow-wrap: anywhere; }
+.hla-cards small { color: #b4c0d8; }
+.hla-cards strong { font-size: 1.25rem; }
+.hla-cards span { color: #9fe8f3; font-size: 0.85rem; }
+.hla-table { overflow-x: auto; border: 1px solid #222b42; border-radius: 12px; }
+.hla-table table { width: 100%; border-collapse: collapse; min-width: 520px; }
+.hla-table th, .hla-table td { padding: 0.45rem 0.6rem; text-align: left; border-bottom: 1px solid #1a2238; vertical-align: top; }
+.hla-table th { color: #b4c0d8; font-weight: 600; background: #070b16; position: sticky; top: 0; }
+.hla-table input { width: 100%; min-width: 80px; }
+.highlander-admin input, .highlander-admin select { background: #060a14; color: inherit; border: 1px solid #3b4d75; border-radius: 8px; padding: 0.4rem 0.55rem; }
+.hla-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem; }
+.hla-grid label, .hla-kill label, .hla-resume label { display: grid; gap: 0.25rem; color: #b4c0d8; font-size: 0.86rem; }
+.hla-kill { display: grid; gap: 0.6rem; padding: 1rem; border: 1px solid #2f3a58; border-radius: 16px; }
+.hla-kill p { margin: 0.2rem 0; }
+.hla-resume { display: grid; gap: 0.45rem; }
+.hla-resume small { color: #ffb4b4; }
+.hla-notes { margin: 0; padding: 0.6rem 0.9rem 0.6rem 1.6rem; border: 1px solid #5a4a1a; border-radius: 10px; background: #1d1707; color: #f5dc92; }
+.hla-error { margin: 0.5rem 0; padding: 0.6rem 0.9rem; border-radius: 10px; background: #2a0b0e; color: #ffc4c4; border: 1px solid #a33a44; }
+.hla-message { margin: 0; color: #9fe8f3; }
+.hla-dl { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: 0.35rem 0.8rem; margin: 0; overflow-wrap: anywhere; }
+.hla-dl dt { color: #b4c0d8; }
+.hla-dl dd { margin: 0; }
+.hla-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.3rem; }
+.highlander-admin code { font-size: 0.82rem; color: #9fe8f3; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .highlander-admin { border-radius: 14px; }
+  .hla-dl { grid-template-columns: 1fr; }
+}

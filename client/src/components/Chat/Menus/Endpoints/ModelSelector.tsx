@@ -16,6 +16,8 @@ import { CustomMenu as Menu } from './CustomMenu';
 import DialogManager from './DialogManager';
 import { useLocalize } from '~/hooks';
 
+const HIGHLANDER_ENDPOINTS = new Set(['highlander', 'groq']);
+
 const defaultInterface = getConfigDefaults().interface;
 
 function ModelSelectorContent() {
@@ -62,7 +64,7 @@ function ModelSelectorContent() {
     [localize, agentsMap, modelSpecs, selectedValues, mappedEndpoints],
   );
 
-  const isHighlander = selectedValues.endpoint?.toLowerCase() === 'highlander';
+  const isHighlander = HIGHLANDER_ENDPOINTS.has(selectedValues.endpoint?.toLowerCase() ?? '');
   const displayValue = isHighlander && !selectedValues.modelSpec ? 'HIGHLANDER' : selectedDisplayValue;
 
   const trigger = (

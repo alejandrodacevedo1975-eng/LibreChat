@@ -1,7 +1,7 @@
 const express = require('express');
 const { lstat } = require('node:fs/promises');
 const { isAbsolute } = require('node:path');
-const { SystemCapabilities } = require('@librechat/data-schemas');
+const { SystemCapabilities, logger } = require('@librechat/data-schemas');
 const { requireJwtAuth, checkBan } = require('~/server/middleware');
 const { requireCapability } = require('~/server/middleware/roles/capabilities');
 const { monitor } = require('~/server/services/Highlander/securityRuntime');
@@ -48,6 +48,7 @@ if (commandReady) {
       const status = {
         command_invalid: 400, command_denied: 403, command_budget_denied: 403,
         command_inbox_full: 409, command_store_full: 409, autonomy_scheduler_locked: 409,
+        command_task_not_found: 404, command_task_conflict: 409, command_paused: 409,
       };
       return res.sendStatus(Object.hasOwn(status, error.message) ? status[error.message] : 503);
     }
@@ -173,6 +174,64 @@ if (commandReady) {
       providerCosts: costs?.dayUtc === report.day ? costs : null,
       securityWindow: security?.windowStart?.slice(0, 10) === report.day ? security : null,
     } });
+  }));
+  // Ejecutor en proceso de COMMAND/CITY: apagado salvo HIGHLANDER_COMMAND_EXECUTOR_ENABLED=true.
+  // Se carga de forma diferida para no tocar el arranque cuando no se usa.
+  let executorInstance;
+  const executorEnabled = process.env.HIGHLANDER_COMMAND_EXECUTOR_ENABLED === 'true';
+  const commandExecutor = () => {
+    if (executorInstance) return executorInstance;
+    const { budgetsFromEnv, createCommandExecutor, limitsFromEnv } =
+      require('../../../../packages/api/src/highlander/command/executor.mts');
+    executorInstance = createCommandExecutor({
+      directory: commandPath,
+      halted: async () => await command.paused() || await command.revoked(commandOwner),
+      budgets: budgetsFromEnv(process.env),
+      limits: limitsFromEnv(process.env),
+      observations: {
+        security: () => process.env.HIGHLANDER_SECURITY_MONITOR === 'true' ? monitor.snapshot() : null,
+        usage: () => process.env.HIGHLANDER_USAGE_MONITOR === 'true' ? usageMonitor.snapshot() : null,
+      },
+      onError: (code) => logger?.error('[highlander/command] executor ' + code),
+    });
+    return executorInstance;
+  };
+  if (executorEnabled) {
+    commandExecutor().start().catch(() => logger?.error('[highlander/command] executor unavailable'));
+  }
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  router.get('/command/executor', ...ownerRoute(async (_req, res) =>
+    res.json({ enabled: executorEnabled, ...(await commandExecutor().view()) })));
+  router.post('/command/executor/tasks', ...ownerRoute(async (req, res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    if (await command.paused()) return res.sendStatus(409);
+    const { id, instruction, agents } = req.body ?? {};
+    return res.status(202).json(await commandExecutor().create({ id, instruction, agents }));
+  }));
+  router.post('/command/executor/tasks/:id/spend', ...ownerRoute(async (req, res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    if (!uuid.test(req.params.id ?? '')) return res.sendStatus(400);
+    return res.json(await commandExecutor().authorizeSpend(req.params.id, req.body?.approved, req.body?.maxMicroUsd));
+  }));
+  router.post('/command/executor/tasks/:id/cancel', ...ownerRoute(async (req, res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    if (!uuid.test(req.params.id ?? '')) return res.sendStatus(400);
+    return res.json(await commandExecutor().cancel(req.params.id));
+  }));
+  router.get('/command/executor/tasks/:id/artifact', ...ownerRoute(async (req, res) => {
+    if (!uuid.test(req.params.id ?? '')) return res.sendStatus(400);
+    const html = await commandExecutor().artifact(req.params.id);
+    if (html === null) return res.sendStatus(404);
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Content-Disposition', 'attachment; filename="highlander-' + req.params.id + '.html"');
+    res.set('Content-Security-Policy', 'sandbox');
+    res.set('X-Content-Type-Options', 'nosniff');
+    return res.send(html);
+  }));
+  router.post('/command/executor/tick', ...ownerRoute(async (req, res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    if (!executorEnabled) return res.sendStatus(503);
+    return res.json(await commandExecutor().tick());
   }));
   router.post('/command', ...commandRoute(async (req, res, id, role) => {
     if (!req.is('application/json')) return res.sendStatus(415);

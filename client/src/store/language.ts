@@ -1,10 +1,10 @@
 import Cookies from 'js-cookie';
 import { atomWithLocalStorage } from './utils';
 
-const defaultLang = () => {
-  const userLang = navigator.language || navigator.languages[0];
-  return Cookies.get('lang') || localStorage.getItem('lang') || userLang;
-};
+const HIGHLANDER_DEFAULT_LANG = 'es-ES';
+
+const defaultLang = () =>
+  Cookies.get('lang') || localStorage.getItem('lang') || HIGHLANDER_DEFAULT_LANG;
 
 const lang = atomWithLocalStorage('lang', defaultLang());
 

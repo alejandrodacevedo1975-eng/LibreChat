@@ -2,7 +2,7 @@ import { Providers } from '@librechat/agents';
 import { mbToBytes } from 'librechat-data-provider';
 import type { AppConfig, IMongoFile } from '@librechat/data-schemas';
 import type { ServerRequest } from '~/types';
-import { encodeAndFormatDocuments } from './document';
+import { encodeAndFormatDocuments, isHighlanderTextDocumentEndpoint } from './document';
 
 /** Mock the validation module */
 jest.mock('~/files/validation', () => ({
@@ -1012,5 +1012,45 @@ describe('encodeAndFormatDocuments - fileConfig integration', () => {
       expect(result.documents).toHaveLength(0);
       expect(result.files).toHaveLength(0);
     });
+  });
+});
+
+describe('HIGHLANDER text-only document endpoints', () => {
+  it('matches the default endpoints case-insensitively and honors env overrides', () => {
+    expect(isHighlanderTextDocumentEndpoint('groq', {})).toBe(true);
+    expect(isHighlanderTextDocumentEndpoint('HIGHLANDER', {})).toBe(true);
+    expect(isHighlanderTextDocumentEndpoint('openAI', {})).toBe(false);
+    expect(isHighlanderTextDocumentEndpoint(undefined, {})).toBe(false);
+    expect(isHighlanderTextDocumentEndpoint('groq', { HIGHLANDER_DOC_TEXT_EXTRACTION: 'false' })).toBe(
+      false,
+    );
+    expect(isHighlanderTextDocumentEndpoint('otro', { HIGHLANDER_DOC_TEXT_ENDPOINTS: 'otro' })).toBe(
+      true,
+    );
+  });
+
+  it('never sends raw file parts to the default HIGHLANDER modes', async () => {
+    jest.clearAllMocks();
+    const req = { body: { endpoint: 'groq' } } as unknown as ServerRequest;
+    const file = {
+      _id: new Types.ObjectId(),
+      user: new Types.ObjectId(),
+      file_id: 'legacy-pdf',
+      filename: 'legacy.pdf',
+      type: 'application/pdf',
+      bytes: 10,
+      object: 'file',
+      usage: 0,
+      source: 'local',
+      filepath: '/test/path/legacy.pdf',
+    } as unknown as IMongoFile;
+    const result = await encodeAndFormatDocuments(
+      req,
+      [file],
+      { provider: Providers.OPENAI, endpoint: 'groq' },
+      jest.fn(),
+    );
+    expect(result).toEqual({ documents: [], files: [] });
+    expect(mockedGetFileStream).not.toHaveBeenCalled();
   });
 });

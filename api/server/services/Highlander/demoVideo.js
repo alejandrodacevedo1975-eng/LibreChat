@@ -29,6 +29,9 @@ function isDemoVideoRequest(req,env=process.env){
  return t.length<=2000&&/^(?:(?:por favor[, ]+)?(?:crea(?:me)?|genera(?:me)?|haz(?:me)?|create|generate)\s+(?:(?:un|a|the)\s+)?video\b)/u.test(t);
 }
 function admit(req,env=process.env){if(!isDemoVideoRequest(req,env))return false;admitted.set(req,{...identity(req),used:false});return true;}
+// HIGHLANDER STUDIO entry: same authorization and lifetime cap; no audio, 5 s, one call per admission.
+function admitStudio(req,prompt,env=process.env){if(!authorized(req,env)||typeof prompt!=='string'||!prompt.trim()||prompt.length>2000)return false;admitted.set(req,{...identity(req),used:false});return true;}
+function isStudioVideoAvailable(req,env=process.env){return authorized(req,env);}
 function hasDemoVideo(req){return !!req&&admitted.has(req);}
 function headers(env){return {Authorization:'Bearer '+env.HIGHLANDER_DEMO_IMAGE_KEY,'Content-Type':'application/json'};}
 async function bounded(res,max){
@@ -93,4 +96,4 @@ async function getDemoVideo({req,id,env=process.env,dir=DIR,fetchImpl=fetch}){
  finally{await fs.unlink(temp).catch(()=>{});}
  return {status:'completed',data};
 }
-module.exports={MODEL,isDemoVideoRequest,admit,hasDemoVideo,submitDemoVideo,getDemoVideo};
+module.exports={MODEL,LIMIT,isDemoVideoRequest,admit,admitStudio,isStudioVideoAvailable,hasDemoVideo,submitDemoVideo,getDemoVideo};

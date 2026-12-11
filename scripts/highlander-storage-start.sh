@@ -13,6 +13,17 @@ if [ "${RAILWAY_VOLUME_MOUNT_PATH:-}" = "/data" ]; then
   mkdir -p /data/highlander-demo-budget
   chown node:node /data/highlander-demo-budget
   chmod 0700 /data/highlander-demo-budget
+  # Private state for COMMAND, the chat BUILDER and the engineering queue.
+  for name in highlander-command highlander-autonomy highlander-queue; do
+    target="/data/$name"
+    if [ -L "$target" ]; then
+      echo "HIGHLANDER: unsafe storage directory" >&2
+      exit 1
+    fi
+    mkdir -p "$target"
+    chown node:node "$target"
+    chmod 0700 "$target"
+  done
   for name in images uploads; do
     target="/data/$name"
     if [ -L "$target" ]; then

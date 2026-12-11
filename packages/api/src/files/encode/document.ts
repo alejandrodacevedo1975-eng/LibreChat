@@ -86,6 +86,33 @@ function formatDocumentBlock(
   return null;
 }
 
+const HIGHLANDER_DEFAULT_TEXT_ENDPOINTS = ['groq', 'highlander'];
+
+/**
+ * HIGHLANDER: the default chat modes receive documents as server-extracted
+ * text (see `api/server/services/Files/highlanderDocuments.js`). Raw file
+ * parts are never sent there: one engine rejects them and the other would
+ * default to a paid OCR parser. Older attachments stored as raw files are
+ * skipped instead of breaking the request.
+ */
+export function isHighlanderTextDocumentEndpoint(
+  endpoint: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (env.HIGHLANDER_DOC_TEXT_EXTRACTION === 'false' || typeof endpoint !== 'string') {
+    return false;
+  }
+  const raw = env.HIGHLANDER_DOC_TEXT_ENDPOINTS;
+  const list =
+    typeof raw === 'string' && raw.trim()
+      ? raw
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter(Boolean)
+      : HIGHLANDER_DEFAULT_TEXT_ENDPOINTS;
+  return list.includes(endpoint.toLowerCase());
+}
+
 function getBase64DecodedByteCount(content: string): number {
   let paddingChars = 0;
 
@@ -121,6 +148,11 @@ export async function encodeAndFormatDocuments(
 
   const encodingMethods: Record<string, StrategyFunctions> = {};
   const result: DocumentResult = { documents: [], files: [] };
+
+  const requestEndpoint = req?.body?.endpoint;
+  if (isHighlanderTextDocumentEndpoint(requestEndpoint ?? endpoint)) {
+    return result;
+  }
 
   const isBedrock = provider === Providers.BEDROCK;
   const isDocSupported = isDocumentSupportedProvider(provider);

@@ -18,8 +18,11 @@ const ODT_MAX_DECOMPRESSED_SIZE = 50 * megabyte;
  */
 export async function parseDocument({
   file,
+  maxPages,
 }: {
   file: Express.Multer.File;
+  /** Optional page cap for PDFs; extra pages are skipped and a note is appended. */
+  maxPages?: number;
 }): Promise<MistralOCRUploadResult> {
   const parseFn = getParserForMimeType(file.mimetype);
   if (!parseFn) {
@@ -35,7 +38,10 @@ export async function parseDocument({
     );
   }
 
-  const text = await parseFn(file);
+  const text =
+    parseFn === pdfToText && maxPages != null && maxPages > 0
+      ? await pdfToText(file, maxPages)
+      : await parseFn(file);
 
   if (!text?.trim()) {
     throw new Error('No text found in document');
@@ -70,16 +76,18 @@ function getParserForMimeType(mimetype: string): FileParseFn | undefined {
   return undefined;
 }
 
-/** Parses PDF, returns text inside. */
-async function pdfToText(file: Express.Multer.File): Promise<string> {
+/** Parses PDF, returns text inside. `maxPages` optionally caps the pages read. */
+async function pdfToText(file: Express.Multer.File, maxPages?: number): Promise<string> {
   // Imported inline so that Jest can test other routes without failing due to loading ESM
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
   const data = new Uint8Array(await fs.promises.readFile(file.path));
   const pdf = await getDocument({ data }).promise;
 
+  const pageLimit =
+    maxPages != null && maxPages > 0 ? Math.min(pdf.numPages, maxPages) : pdf.numPages;
   let fullText = '';
-  for (let i = 1; i <= pdf.numPages; i++) {
+  for (let i = 1; i <= pageLimit; i++) {
     const page = await pdf.getPage(i);
     const textContent = await page.getTextContent();
     const pageText = textContent.items
@@ -87,6 +95,10 @@ async function pdfToText(file: Express.Multer.File): Promise<string> {
       .map((item) => item.str)
       .join(' ');
     fullText += pageText + '\n';
+  }
+
+  if (pageLimit < pdf.numPages && fullText.trim()) {
+    fullText += `\n[Nota: el documento tiene ${pdf.numPages} páginas; solo se leyeron las primeras ${pageLimit}.]\n`;
   }
 
   return fullText;

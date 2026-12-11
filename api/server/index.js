@@ -48,6 +48,8 @@ const routes = require('./routes');
 const { createBrowserOriginGuard, securityHeaders } = require('./services/Highlander/browserGuard');
 const { recordSecurityEvent } = require('./services/Highlander/securityRuntime');
 const highlanderGuard = require('./routes/admin/highlanderGuard');
+const highlanderBuilder = require('./routes/highlander-builder');
+const highlanderStudio = require('./routes/highlander-studio');
 
 const { PORT, HOST, ALLOW_SOCIAL_LOGIN, DISABLE_COMPRESSION, TRUST_PROXY } = process.env ?? {};
 
@@ -139,6 +141,8 @@ const startServer = async () => {
     }));
   }
   app.use(noIndex);
+  /* HIGHLANDER pagos: webhooks con cuerpo crudo para verificar firmas (antes de express.json). Apagados por defecto. */
+  app.use('/api/payments/webhooks', express.raw({ type: () => true, limit: '256kb' }), routes.payments.webhooks);
   app.use(express.json({ limit: '3mb' }));
   app.use(express.urlencoded({ extended: true, limit: '3mb' }));
   app.use(handleJsonParseError);
@@ -201,6 +205,7 @@ const startServer = async () => {
   /* API Endpoints */
   app.use('/api/auth', preAuthTenantMiddleware, routes.auth);
   app.use('/api/admin/highlander-guard', highlanderGuard);
+  app.use('/api/admin/highlander-admin', require('./routes/admin/highlander-admin'));
   app.use('/api/admin', routes.adminAuth);
   app.use('/api/admin/config', routes.adminConfig);
   app.use('/api/admin/grants', routes.adminGrants);
@@ -220,14 +225,22 @@ const startServer = async () => {
   app.use('/api/categories', routes.categories);
   app.use('/api/endpoints', routes.endpoints);
   app.use('/api/balance', routes.balance);
+  app.use('/api/highlander/commercial', routes.highlanderCommercial.router);
+  app.use('/api/payments', routes.payments.router);
   app.use('/api/models', routes.models);
   app.use('/api/config', preAuthTenantMiddleware, optionalJwtAuth, routes.config);
   app.use('/api/assistants', routes.assistants);
+  app.use('/api/files', routes.highlanderCommercial.storageQuota);
   app.use('/api/files', await routes.files.initialize());
   app.use('/images/', createValidateImageRequest(appConfig.secureImageLinks), routes.staticRoute);
   app.use('/api/share', preAuthTenantMiddleware, routes.share);
   app.use('/api/roles', routes.roles);
+  /* HIGHLANDER límites diarios por plan (desactivables con HIGHLANDER_LIMITS_ENABLED=false). */
+  app.use('/api/agents/chat', routes.highlanderCommercial.chatLimits);
   app.use('/api/agents', routes.agents);
+  app.use('/api/highlander/builder', highlanderBuilder.router);
+  app.use('/api/highlander/studio', highlanderStudio.router);
+  app.use('/p', highlanderBuilder.publicRouter);
   app.use('/api/banner', routes.banner);
   app.use('/api/memories', routes.memories);
   app.use('/api/permissions', routes.accessPermissions);

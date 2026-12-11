@@ -27,6 +27,8 @@ function configureImageEditing(req, endpoint, spec, appConfig = req.config, env 
   }
   if (
     env.HIGHLANDER_IMAGE_EDITING !== 'true' ||
+    // Cupo diario del plan agotado (lo fija el middleware comercial antes del chat).
+    req?.highlanderCommercial?.photoEditsRemaining === 0 ||
     !env.OPENROUTER_KEY?.trim() ||
     endpoint !== 'HIGHLANDER' ||
     spec !== 'highlander-general' ||

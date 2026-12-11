@@ -1,6 +1,6 @@
 const EVENT_TYPES = new Set([
   'browser_origin_denied', 'generation_access_denied', 'finance_budget_denied',
-  'two_factor_rate_limited', 'finance_reconciliation_pending',
+  'two_factor_rate_limited', 'finance_reconciliation_pending', 'admin_access_denied',
 ]);
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 

@@ -32,6 +32,8 @@ const auth = require('./auth');
 const keys = require('./keys');
 const user = require('./user');
 const mcp = require('./mcp');
+const highlanderCommercial = require('./highlanderCommercial');
+const payments = require('./payments');
 
 module.exports = {
   mcp,
@@ -68,4 +70,6 @@ module.exports = {
   categories,
   staticRoute,
   accessPermissions,
+  highlanderCommercial,
+  payments,
 };

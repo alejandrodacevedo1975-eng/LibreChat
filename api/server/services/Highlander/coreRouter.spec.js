@@ -1,4 +1,9 @@
-const { chooseHighlanderRoute, needsOwnedHistory } = require('./coreRouter');
+const {
+  chooseHighlanderRoute,
+  needsOwnedHistory,
+  chooseVisionFallback,
+  needsVisionHistory,
+} = require('./coreRouter');
 
 const routes = [
   { name: 'highlander-fast', preset: { endpoint: 'groq', model: 'openai/gpt-oss-20b' } },
@@ -94,5 +99,31 @@ describe('HIGHLANDER CORE authenticated follow-ups', () => {
     { overrideUserMessageId: 'x' }, { spec: 'constructor' },
   ])('retains original route for special or invalid requests', (overrides) => {
     expect(selectSaved(overrides)).toBeNull();
+  });
+});
+
+describe('HIGHLANDER always-on vision fallback (CORE off)', () => {
+  const visual = { spec: 'highlander-general', endpoint: 'HIGHLANDER', model: 'openrouter/free' };
+  test('photo on the default text mode goes to the visual mode without CORE', () => {
+    expect(chooseVisionFallback({ ...base, files: [{ type: 'image/jpeg' }] }, config, {})).toEqual(
+      visual,
+    );
+  });
+  test('text and PDF requests keep their route', () => {
+    expect(chooseVisionFallback({ ...base, text: 'hola' }, config, {})).toBeNull();
+    expect(chooseVisionFallback({ ...base, files: [{ type: 'application/pdf' }] }, config, {})).toBeNull();
+  });
+  test('follow-ups that would resend earlier photos go to the visual mode', () => {
+    const body = { ...base, conversationId: 'saved' };
+    expect(needsVisionHistory(body, config, {})).toBe(true);
+    expect(chooseVisionFallback(body, config, {}, [{ files: [{ type: 'image/png' }] }])).toEqual(visual);
+    expect(chooseVisionFallback(body, config, {}, [{ files: [{ type: 'text/plain' }] }])).toBeNull();
+  });
+  test('can be disabled', () => {
+    expect(
+      chooseVisionFallback({ ...base, files: [{ type: 'image/png' }] }, config, {
+        HIGHLANDER_VISION_FALLBACK: 'false',
+      }),
+    ).toBeNull();
   });
 });

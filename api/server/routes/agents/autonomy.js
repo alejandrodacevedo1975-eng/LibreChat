@@ -30,6 +30,10 @@ if (enabled) {
   const { createProjectBuilder } = require(source + '/project.mts');
   const { acquireLocalScheduler } = require(source + '/lease.mts');
   const jobsDirectory = join(directory, 'chat-jobs');
+  const { createJobArchiver } = require(source + '/builderService.mts');
+  const { createPublicationStore } = require(source + '/builderPublish.mts');
+  const publications = createPublicationStore(join(directory, 'builder'));
+  const limit = (name) => { const n = Number(process.env[name]); return Number.isSafeInteger(n) && n > 0 ? n : undefined; };
   const zero = { cap: 0, spent: 0, reserved: 0 };
   const scopes = { userDay: zero, userMonth: zero, platformDay: zero, platformMonth: zero };
   const service = createAutonomyChat({
@@ -40,6 +44,13 @@ if (enabled) {
     authorize: (principal) => users.has(principal.user),
     checkBudget: () => checkBudget({ quote: 0, scopes }).allowed,
     reportError: () => logger.error('[highlander/autonomy] scheduler failed'),
+    limits: {
+      perUser: limit('HIGHLANDER_AUTONOMY_MAX_JOBS_PER_USER'),
+      perUserDaily: limit('HIGHLANDER_AUTONOMY_MAX_JOBS_PER_DAY'),
+      global: limit('HIGHLANDER_AUTONOMY_MAX_JOBS_GLOBAL'),
+    },
+    archive: createJobArchiver(jobsDirectory),
+    isProtected: async (id) => (await publications.protectedJobs()).has(id),
   });
   const ready = acquireLocalScheduler(jobsDirectory).then((release) => {
     service.recover();

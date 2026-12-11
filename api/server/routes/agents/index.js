@@ -25,6 +25,7 @@ function hasTenantMismatch(job, user) {
 }
 
 const { recordSecurityEvent } = require('~/server/services/Highlander/securityRuntime');
+const { canAccessGenerationJob } = require('~/server/services/Highlander/jobAccess');
 const router = express.Router();
 
 /**
@@ -89,7 +90,7 @@ router.get('/chat/stream/:streamId', async (req, res) => {
     });
   }
 
-  if (job.metadata?.userId && job.metadata.userId !== req.user.id) {
+  if (!canAccessGenerationJob(job, req.user)) {
     recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });
   }
@@ -274,7 +275,7 @@ router.post('/chat/abort', async (req, res) => {
   logger.debug(`[AgentStream] Computed jobStreamId: ${jobStreamId}`);
 
   if (job && jobStreamId) {
-    if (job.metadata?.userId && job.metadata.userId !== userId) {
+    if (!canAccessGenerationJob(job, req.user)) {
       logger.warn(`[AgentStream] Unauthorized abort attempt for ${jobStreamId} by user ${userId}`);
       recordSecurityEvent('generation_access_denied', req.method);
     return res.status(403).json({ error: 'Unauthorized' });

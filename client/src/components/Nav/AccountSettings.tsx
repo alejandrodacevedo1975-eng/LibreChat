@@ -8,6 +8,7 @@ import { useAuthContext } from '~/hooks/AuthContext';
 import { useLocalize } from '~/hooks';
 import Settings from './Settings';
 import { City } from '~/components/Highlander/City';
+import { AdminMenuItem, AdminPanel } from '~/components/Highlander/Admin';
 import HighlanderPlans from './HighlanderPlans';
 
 function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
@@ -21,6 +22,7 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
   const [showFiles, setShowFiles] = useState(false);
   const [showCity, setShowCity] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
   const accountSettingsButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -98,6 +100,7 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
             {localize('com_ui_city_open')}
           </Menu.MenuItem>
         )}
+        <AdminMenuItem onOpen={() => setShowAdmin(true)} />
         <Menu.MenuItem onClick={() => setShowSettings(true)} className="select-item text-sm">
           <GearIcon className="icon-md" aria-hidden="true" />
           {localize('com_nav_settings')}
@@ -120,6 +123,7 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
         <City onClose={() => setShowCity(false)} />
       )}
       {showPlans && <HighlanderPlans open={showPlans} onClose={() => setShowPlans(false)} />}
+      {showAdmin && isAuthenticated && <AdminPanel onClose={() => setShowAdmin(false)} />}
     </Menu.MenuProvider>
   );
 }

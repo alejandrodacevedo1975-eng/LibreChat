@@ -28,6 +28,13 @@ const escape = (value: string) => {
   return value.replace(/[&<>"']/g, (char) => entities[char]);
 };
 
+const MAX_PRICE = 100_000_000;
+/** Products typed in the chat stay at 12; a stored project catalog may supply up to 60. */
+export const MAX_CATALOG_PRODUCTS = 60;
+
+/** Colombian peso style thousands separator, independent of the server locale data. */
+const formatPrice = (price: number): string => String(price).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
 export function validatePlan(candidate: unknown): candidate is ProjectPlan {
   if (!candidate || typeof candidate !== 'object') return false;
   const plan = candidate as ProjectPlan;
@@ -38,10 +45,10 @@ export function validatePlan(candidate: unknown): candidate is ProjectPlan {
     new Set(plan.sections).size === plan.sections.length &&
     plan.sections.every((section) => sections.includes(section)) &&
     (!plan.sections.includes('cart') || plan.sections.includes('catalog')) &&
-    Array.isArray(plan.products) && plan.products.length <= 12 &&
+    Array.isArray(plan.products) && plan.products.length <= MAX_CATALOG_PRODUCTS &&
     plan.products.every((product) => product && typeof product.name === 'string' &&
       product.name.trim().length > 0 && product.name.length <= 60 &&
-      Number.isInteger(product.price) && product.price > 0 && product.price <= 10000) &&
+      Number.isInteger(product.price) && product.price > 0 && product.price <= MAX_PRICE) &&
     Array.isArray(plan.services) && plan.services.length <= 12 &&
     plan.services.every((service) => typeof service === 'string' && service.trim().length > 0 && service.length <= 60);
 
@@ -64,9 +71,10 @@ export function interpret(instruction: string, previous?: ProjectPlan): ProjectP
     /morado|purple/.test(text) ? 'plum' : /azul|blue/.test(text) ? 'ocean' : previous?.theme ?? 'ocean';
   const products = /(?:productos|products)\s*:\s*([^;\n]+)/iu.exec(instruction)?.[1]
     .split(',').slice(0, 12).flatMap((item) => {
-      const match = /^\s*([^=]{1,60})=\s*(\d{1,5})\s*$/.exec(item);
-      if (!match || !match[1].trim() || Number(match[2]) < 1 || Number(match[2]) > 10000) return [];
-      return [{ name: match[1].trim(), price: Number(match[2]) }];
+      const match = /^\s*([^=]{1,60})=\s*\$?\s*(\d{1,3}(?:\.\d{3})+|\d{1,9})\s*$/.exec(item);
+      const price = match ? Number(match[2].replace(/\./g, '')) : 0;
+      if (!match || !match[1].trim() || price < 1 || price > MAX_PRICE) return [];
+      return [{ name: match[1].trim(), price }];
     });
   const services = /(?:servicios|services)\s*:\s*([^;\n]+)/iu.exec(instruction)?.[1]
     .split(',').slice(0, 12).map((item) => item.trim().slice(0, 60)).filter(Boolean);
@@ -99,7 +107,7 @@ const behavior: Partial<Record<Section, string>> = {
     document.querySelectorAll('[data-price]').forEach((button) => {
       button.addEventListener('click', () => {
         amount += Number(button.dataset.price);
-        total.textContent = String(amount);
+        total.textContent = String(amount).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');
       });
     });
     document.getElementById('clear-cart').addEventListener('click', () => {
@@ -131,7 +139,7 @@ export function compile(plan: ProjectPlan): ProjectFiles {
     const label = escape(name);
     const button = plan.sections.includes('cart')
       ? ` <button type="button" data-price="${price}">Agregar ${label}</button>` : '';
-    return `<li>${label} · $${price}${button}</li>`;
+    return `<li>${label} · $${formatPrice(price)}${button}</li>`;
   }).join('');
   const services = plan.services.map((service) => `<li>${escape(service)}</li>`).join('');
   const content = {
@@ -171,6 +179,21 @@ export function bundle(plan: ProjectPlan, files: ProjectFiles) {
   return files['index.html']
     .replace(stylesheet, () => `<meta http-equiv="Content-Security-Policy" content="${csp}"><style>${css}</style>`)
     .replace(scriptTag, () => `<script>${js}</script>`);
+}
+
+/**
+ * Returns a copy of the plan whose catalog comes from the project's stored products
+ * (only available ones, at most MAX_CATALOG_PRODUCTS). Adds the catalog section if missing.
+ * The result is validated; invalid input throws instead of silently using sample data.
+ */
+export function applyCatalog(plan: ProjectPlan, products: { name: string; price: number; available?: boolean }[]): ProjectPlan {
+  const items = products.filter((product) => product.available !== false)
+    .slice(0, MAX_CATALOG_PRODUCTS).map(({ name, price }) => ({ name: name.trim(), price }));
+  if (items.length === 0) return plan;
+  const sections: Section[] = plan.sections.includes('catalog') ? [...plan.sections] : [...plan.sections, 'catalog'];
+  const next: ProjectPlan = { ...plan, sections, products: items };
+  if (!validatePlan(next)) throw new Error('invalid_catalog');
+  return next;
 }
 
 export function createProjectBuilder() {

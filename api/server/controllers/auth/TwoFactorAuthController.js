@@ -13,16 +13,27 @@ const { getUserById } = require('~/models');
  */
 const verify2FAWithTempToken = async (req, res) => {
   try {
-    const { tempToken, token, backupCode } = req.body;
-    if (!tempToken) {
+    const { tempToken, token, backupCode } = req.body ?? {};
+    if (typeof tempToken !== 'string' || !tempToken || tempToken.length > 4096) {
       return res.status(400).json({ message: 'Missing temporary token' });
     }
 
     let payload;
     try {
-      payload = jwt.verify(tempToken, process.env.JWT_SECRET);
+      payload = jwt.verify(tempToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     } catch (err) {
       logger.error('Failed to verify temporary token:', err);
+      return res.status(401).json({ message: 'Invalid or expired temporary token' });
+    }
+
+    // Only the short-lived 2FA token may complete this step (never a normal session token).
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      payload.twoFAPending !== true ||
+      typeof payload.userId !== 'string' ||
+      !/^[a-f0-9]{24}$/i.test(payload.userId)
+    ) {
       return res.status(401).json({ message: 'Invalid or expired temporary token' });
     }
 

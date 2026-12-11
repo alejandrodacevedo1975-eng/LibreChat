@@ -77,7 +77,7 @@ const errorMessages = {
   [ErrorTypes.GOOGLE_TOOL_CONFLICT]: 'com_error_google_tool_conflict',
   [ErrorTypes.STREAM_EXPIRED]: 'com_error_stream_expired',
   [ViolationTypes.BAN]:
-    'Your account has been temporarily banned due to violations of our service.',
+    'Tu cuenta fue suspendida temporalmente por incumplir las condiciones del servicio.',
   [ViolationTypes.ILLEGAL_MODEL_REQUEST]: (json: TGenericError, localize: LocalizeFunction) => {
     const { info } = json;
     const [endpoint, model = 'unknown'] = info?.split('|') ?? [];
@@ -85,24 +85,24 @@ const errorMessages = {
     return localize('com_error_illegal_model_request', { 0: model, 1: provider });
   },
   invalid_api_key:
-    'Invalid API key. Please check your API key and try again. You can do this by clicking on the model logo in the left corner of the textbox and selecting "Set Token" for the current selected endpoint. Thank you for your understanding.',
+    'El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.',
   insufficient_quota:
-    'We apologize for any inconvenience caused. The default API key has reached its limit. To continue using this service, please set up your own API key. You can do this by clicking on the model logo in the left corner of the textbox and selecting "Set Token" for the current selected endpoint. Thank you for your understanding.',
+    'HIGHLANDER alcanzó temporalmente su límite de uso. Inténtalo de nuevo en unos minutos.',
   concurrent: (json: TConcurrent) => {
     const { limit } = json;
     const plural = limit > 1 ? 's' : '';
-    return `Only ${limit} message${plural} at a time. Please allow any other responses to complete before sending another message, or wait one minute.`;
+    return `Solo se permite${limit > 1 ? 'n' : ''} ${limit} mensaje${plural} a la vez. Espera a que termine la respuesta actual o inténtalo en un minuto.`;
   },
   message_limit: (json: TMessageLimit) => {
     const { max, windowInMinutes } = json;
     const plural = max > 1 ? 's' : '';
-    return `You hit the message limit. You have a cap of ${max} message${plural} per ${
-      windowInMinutes > 1 ? `${windowInMinutes} minutes` : 'minute'
+    return `Alcanzaste el límite de mensajes: ${max} mensaje${plural} cada ${
+      windowInMinutes > 1 ? `${windowInMinutes} minutos` : 'minuto'
     }.`;
   },
   token_balance: (json: TTokenBalance) => {
     const { balance, tokenCost, promptTokens, generations } = json;
-    const message = `Insufficient Funds! Balance: ${balance}. Prompt tokens: ${promptTokens}. Cost: ${tokenCost}.`;
+    const message = `Saldo insuficiente. Saldo: ${balance}. Tokens de la solicitud: ${promptTokens}. Costo: ${tokenCost}.`;
     return (
       <>
         {message}
@@ -127,8 +127,7 @@ const errorMessages = {
 const Error = ({ text }: { text: string }) => {
   const localize = useLocalize();
   const jsonString = extractJson(text);
-  const errorMessage = text.length > 512 && !jsonString ? text.slice(0, 512) + '...' : text;
-  const defaultResponse = `Something went wrong. Here's the specific error message we encountered: ${errorMessage}`;
+  const defaultResponse = 'No pudimos completar la respuesta. Inténtalo de nuevo en unos momentos.';
 
   if (!isJson(jsonString)) {
     return defaultResponse;

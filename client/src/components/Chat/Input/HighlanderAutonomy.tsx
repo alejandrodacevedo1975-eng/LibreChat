@@ -4,6 +4,7 @@ import { apiBaseUrl, request } from 'librechat-data-provider';
 import { useLocalize } from '~/hooks';
 import { useAuthContext } from '~/hooks/AuthContext';
 import { HighlanderBuilderPreview } from './HighlanderBuilderPreview';
+import { HighlanderBuilderCatalog } from './HighlanderBuilderCatalog';
 
 type Status = 'planned' | 'building' | 'verifying' | 'completed' | 'failed' | 'cancelled';
 type Job = { id: string; status: Status; scope: string; projectId?: string; revision?: number };
@@ -147,6 +148,9 @@ export function HighlanderAutonomy({ state }: { state: ReturnType<typeof useHigh
             </button>
           )}
         </div>
+      )}
+      {ready && id && current?.projectId && (
+        <HighlanderBuilderCatalog key={id} jobId={id} projectId={current.projectId} />
       )}
       {ready && showPreview && (
         <HighlanderBuilderPreview

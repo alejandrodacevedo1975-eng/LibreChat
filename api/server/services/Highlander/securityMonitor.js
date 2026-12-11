@@ -4,7 +4,7 @@ const { createSecurityReporter, classifySecurityCounts } = require('./securityEv
 // This is intentionally process-local telemetry, not a durable audit log.
 const thresholds = Object.freeze({
   browser_origin_denied: 30, generation_access_denied: 10,
-  two_factor_rate_limited: 10, finance_budget_denied: 30,
+  two_factor_rate_limited: 10, admin_access_denied: 10, finance_budget_denied: 30,
   finance_reconciliation_pending: 5,
 });
 function createSecurityMonitor({ now = Date.now, onAlert = () => {} } = {}) {

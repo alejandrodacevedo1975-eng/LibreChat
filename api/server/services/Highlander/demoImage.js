@@ -35,6 +35,14 @@ function admit(req, env = process.env) {
   admitted.set(req,{user:String(req.user.id),used:false});
   return true;
 }
+// HIGHLANDER STUDIO entry: same authorization, global lifetime cap and single call per
+// admission as the chat demo. The Studio route additionally charges daily credits first.
+function admitStudio(req, prompt, env = process.env) {
+  if (!authorized(req, env) || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) return false;
+  admitted.set(req,{user:String(req.user.id),used:false});
+  return true;
+}
+function isStudioImageAvailable(req, env = process.env) { return authorized(req, env); }
 function hasDemoImage(req) { return !!req && admitted.has(req); }
 
 // Fixed lifetime demo quota, shared by all authorized accounts.
@@ -74,4 +82,4 @@ async function generateDemoImage({req,prompt,env=process.env,signal,fetchImpl=fe
   if(typeof data!=='string'||data.length>MAX_BASE64||!(/^[A-Za-z0-9+/]+={0,2}$/).test(data))throw Error('demo_missing_image');
   return {data,model:MODEL,usage:payload.usage};
 }
-module.exports={isDemoImageRequest,admit,hasDemoImage,claimSlot,generateDemoImage,MODEL};
+module.exports={isDemoImageRequest,admit,admitStudio,isStudioImageAvailable,hasDemoImage,claimSlot,generateDemoImage,MODEL,LIMIT};

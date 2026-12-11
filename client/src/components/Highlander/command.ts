@@ -57,3 +57,65 @@ export function useCommand(enabled: boolean, visible = false, day = '') {
   });
   return { available, query, missions, report, preview, submit, cancel };
 }
+
+/** Ejecutor en proceso de COMMAND/CITY (solo propietario). */
+export const executorAgents = ['builder', 'qa', 'guard', 'finance', 'memory', 'research', 'marketing', 'studio'] as const;
+export type ExecutorAgent = (typeof executorAgents)[number];
+export type ExecutorTask = {
+  id: string; instruction: string; status: string; diagnosis: string | null; createdAt: number;
+  progress: { done: number; total: number }; requiredMicroUsd: number; authorizedMicroUsd: number;
+  spentMicroUsd: number; iterations: number;
+  steps: { agent: ExecutorAgent; status: string; attempts: number; summary: string | null; spentMicroUsd: number }[];
+  artifact: { sha256: string; bytes: number } | null;
+};
+export type ExecutorMessage = { id: string; at: number; taskId: string; from: string; to: string; kind: string; body: string };
+export type ExecutorState = {
+  enabled: boolean; mode: 'stopped' | 'running' | 'standby';
+  heartbeat: { at: number; outcome: string; taskId?: string } | null;
+  budgets: { taskMicroUsd: number; dayMicroUsd: number; globalMicroUsd: number; aiStepQuoteMicroUsd: number;
+    daySpentMicroUsd: number; dayReservedMicroUsd: number; globalSpentMicroUsd: number; globalReservedMicroUsd: number };
+  agents: { agent: ExecutorAgent; requiresAi: boolean; label: string; connected: boolean }[];
+  tasks: ExecutorTask[]; messages: ExecutorMessage[];
+};
+
+export function useCommandExecutor(enabled: boolean) {
+  const { user, token } = useAuthContext();
+  const available = enabled && !!user?.id && !!token;
+  const key = ['highlanderCommand', user?.id, user?.tenantId];
+  const cache = useQueryClient();
+  const base = () => endpoint() + '/executor';
+  const refresh = () => cache.invalidateQueries({ queryKey: key });
+  const state = useQuery<ExecutorState>({
+    queryKey: [...key, 'executor'], enabled: available, retry: false, refetchInterval: 5000,
+    queryFn: ({ signal }) => request.get(base(), { signal }),
+  });
+  const create = useMutation({
+    mutationFn: (task: { instruction: string; agents: ExecutorAgent[] }) =>
+      request.post(base() + '/tasks', { ...task, id: crypto.randomUUID() }),
+    onSuccess: refresh,
+  });
+  const spend = useMutation({
+    mutationFn: ({ id, approved, maxMicroUsd }: { id: string; approved: boolean; maxMicroUsd?: number }) =>
+      request.post(base() + '/tasks/' + encodeURIComponent(id) + '/spend', { approved, maxMicroUsd }),
+    onSuccess: refresh,
+  });
+  const cancel = useMutation({
+    mutationFn: (id: string) => request.post(base() + '/tasks/' + encodeURIComponent(id) + '/cancel', {}),
+    onSuccess: refresh,
+  });
+  const tick = useMutation({ mutationFn: () => request.post(base() + '/tick', {}), onSuccess: refresh });
+  const pause = useMutation({
+    mutationFn: (paused: boolean) => request.post(endpoint(), { action: 'pause', paused }),
+    onSuccess: refresh,
+  });
+  const download = async (id: string) => {
+    const html = await request.get<string>(base() + '/tasks/' + encodeURIComponent(id) + '/artifact',
+      { responseType: 'text' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    link.download = 'highlander-' + id + '.html';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  return { available, state, create, spend, cancel, tick, pause, download };
+}

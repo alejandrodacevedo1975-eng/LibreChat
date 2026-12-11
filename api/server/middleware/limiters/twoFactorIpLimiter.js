@@ -11,7 +11,9 @@ const twoFactorIpLimiter = rateLimit({
   store: limiterCache('highlander_two_factor_ip_v1'),
   handler: (req, res) => {
     recordSecurityEvent('two_factor_rate_limited', req.method);
-    return res.status(429).json({ message: 'Too many verification attempts. Try again later.' });
+    return res
+      .status(429)
+      .json({ message: 'Demasiados intentos de verificación. Inténtalo de nuevo más tarde.' });
   },
 });
 

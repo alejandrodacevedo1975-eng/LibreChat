@@ -3,6 +3,7 @@ import { useLocalize } from '~/hooks';
 import type { TranslationKeys } from '~/hooks/useLocalize';
 import type { MissionAgent } from './command';
 import { missionAgents, useCommand } from './command';
+import { CityExecutor } from './CityExecutor';
 import './city.css';
 
 const registry = [
@@ -120,6 +121,7 @@ export function City({ onClose }: { onClose: () => void }) {
           </ul>
           {Array.isArray(queue) && queue.length === 0 && <p>{t('com_ui_city_no_missions')}</p>}
         </section>
+        <CityExecutor paused={command?.paused} />
         <section className="city-panel">
           <h2>{t('com_ui_city_decisions')}</h2>
           {command?.pending === 0 && <p>{t('com_ui_city_no_decisions')}</p>}

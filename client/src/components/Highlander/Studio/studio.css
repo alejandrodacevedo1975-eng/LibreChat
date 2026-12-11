@@ -1,0 +1,181 @@
+.highlander-studio {
+  color-scheme: dark;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  color: #f2f5fa;
+  background: #000;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+.studio-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid #1f2633;
+}
+
+.studio-head h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+  letter-spacing: 0.18em;
+}
+
+.studio-back {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+}
+
+.studio-back:hover,
+.highlander-studio button:hover:not(:disabled) {
+  background: #121821;
+}
+
+.studio-credits {
+  margin-inline-start: auto;
+  font-size: 0.85rem;
+  color: #b2c1da;
+}
+
+.studio-main {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.studio-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.highlander-studio button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  color: inherit;
+  background: #0b0f15;
+  border: 1px solid #2b3445;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.highlander-studio button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.studio-tabs button[aria-pressed='true'] {
+  border-color: #83e1f0;
+  color: #83e1f0;
+}
+
+.studio-panel {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #1f2633;
+  border-radius: 0.9rem;
+  background: #05070a;
+  overflow-wrap: anywhere;
+}
+
+.studio-panel h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.studio-muted,
+.studio-note {
+  margin: 0;
+  color: #b2c1da;
+  font-size: 0.9rem;
+}
+
+.studio-note {
+  padding: 0.75rem 1rem;
+  border: 1px solid #2b3445;
+  border-radius: 0.75rem;
+}
+
+.highlander-studio textarea,
+.highlander-studio select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  color: inherit;
+  background: #0b0f15;
+  border: 1px solid #2b3445;
+  border-radius: 0.6rem;
+  font: inherit;
+}
+
+.highlander-studio textarea:focus-visible,
+.highlander-studio select:focus-visible,
+.highlander-studio button:focus-visible,
+.highlander-studio a:focus-visible {
+  outline: 2px solid #83e1f0;
+  outline-offset: 2px;
+}
+
+.studio-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.6rem;
+}
+
+.studio-row label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.studio-result {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.studio-result img,
+.studio-result video {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 0.6rem;
+  background: #000;
+}
+
+.studio-result a {
+  text-decoration: underline;
+}
+
+.studio-story h3 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.studio-story pre {
+  margin: 0 0 0.75rem;
+  white-space: pre-wrap;
+  font: inherit;
+}

@@ -41,4 +41,8 @@
 .city-panel li, .city-decision { margin-top: .65rem; }
 .city-decision button + button, .city-panel li button { margin-left: .5rem; }
 .city-error { color: #ffacae; }
+.city-executor { grid-column: 1 / -1; }
+.city-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.city-messages { max-height: 220px; overflow: auto; padding-left: 1rem; }
+.city-messages code { color: #83e1f0; }
 @media (max-width: 700px) { .city-layout { grid-template-columns: minmax(0, 1fr); } }

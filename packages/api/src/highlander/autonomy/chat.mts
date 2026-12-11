@@ -35,6 +35,48 @@ interface Options {
   authorize: (principal: Principal) => boolean;
   checkBudget: () => boolean;
   reportError: () => void;
+  /** Capacity limits. Defaults replace the former global cap of 128 records. */
+  limits?: Partial<CapacityLimits>;
+  /**
+   * Optional safe cleanup. Receives only terminal records that are not the latest
+   * revision of a project, not protected (e.g. published) and older than the minimum age.
+   * The implementation should archive (recoverable) rather than delete.
+   */
+  archive?: (id: string) => Promise<void>;
+  isProtected?: (id: string) => boolean | Promise<boolean>;
+}
+
+export interface CapacityLimits {
+  /** Stored records per user (any status). */
+  perUser: number;
+  /** New jobs per user in a rolling 24 h window. */
+  perUserDaily: number;
+  /** Stored records for the whole directory. */
+  global: number;
+  /** Jobs running at the same time across all users. */
+  globalActive: number;
+  /** Terminal records younger than this are never cleaned up. */
+  minAgeMs: number;
+  /** Records of other users are only cleaned up for the global cap after this age. */
+  globalRetentionMs: number;
+}
+
+export const defaultCapacityLimits: CapacityLimits = Object.freeze({
+  perUser: 60,
+  perUserDaily: 30,
+  global: 5000,
+  globalActive: 16,
+  minAgeMs: 10 * 60_000,
+  globalRetentionMs: 30 * 24 * 60 * 60_000,
+});
+
+function resolveLimits(input?: Partial<CapacityLimits>): CapacityLimits {
+  const limits = { ...defaultCapacityLimits };
+  for (const key of Object.keys(limits) as (keyof CapacityLimits)[]) {
+    const value = input?.[key];
+    if (Number.isSafeInteger(value) && (value as number) >= 0) limits[key] = value as number;
+  }
+  return limits;
 }
 
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -44,12 +86,63 @@ const summary = ({ id, status, scope, project }: Job) => ({
   id, status, scope,
   ...(project ? { projectId: project.id, revision: project.revision, diagnostics: project.diagnostics } : {}),
 });
-const maxRecords = 128;
+const terminalStatus = (job: Job) => ['completed', 'failed', 'cancelled'].includes(job.status);
+const dayMs = 24 * 60 * 60_000;
+
+/** Latest revision per (owner, project). These records are never cleaned up. */
+function latestRevisions(jobs: Job[]) {
+  const latest = new Map<string, Job>();
+  for (const job of jobs) {
+    if (!job.project) continue;
+    const key = JSON.stringify([job.owner.user, job.owner.tenant, job.project.id]);
+    const current = latest.get(key);
+    if (!current || (job.project.revision ?? 0) > (current.project?.revision ?? 0)) latest.set(key, job);
+  }
+  return new Set([...latest.values()].map((job) => job.id));
+}
 
 export function createAutonomyChat({
   memory, web, projectBuilder, dynamic = false, authorize, checkBudget, reportError,
+  limits: limitInput, archive, isProtected,
 }: Options) {
   const { buildWeb, planWeb, verifyWeb } = web;
+  const limits = resolveLimits(limitInput);
+
+  /**
+   * Frees capacity by archiving the oldest safe records. Returns the records that remain.
+   * Never touches active jobs, the latest revision of any project, protected records,
+   * or records younger than minAgeMs. Records of other users need globalRetentionMs.
+   */
+  async function makeRoom(jobs: Job[], principal: Principal, now: number) {
+    if (!archive) return jobs;
+    const keep = latestRevisions(jobs);
+    let remaining = [...jobs];
+    const candidates = async (filter: (job: Job) => boolean) => {
+      const list: Job[] = [];
+      for (const job of remaining.filter(filter).sort((a, b) => a.createdAt - b.createdAt)) {
+        if (!terminalStatus(job) || keep.has(job.id) || now - job.createdAt < limits.minAgeMs) continue;
+        if (isProtected && await isProtected(job.id)) continue;
+        list.push(job);
+      }
+      return list;
+    };
+    const own = remaining.filter((job) => owns(job, principal)).length;
+    if (own >= limits.perUser) {
+      for (const job of (await candidates((job) => owns(job, principal))).slice(0, own - limits.perUser + 1)) {
+        await archive(job.id);
+        remaining = remaining.filter((record) => record.id !== job.id);
+      }
+    }
+    if (remaining.length >= limits.global) {
+      const excess = remaining.length - limits.global + 1;
+      const old = await candidates((job) => owns(job, principal) || now - job.createdAt >= limits.globalRetentionMs);
+      for (const job of old.slice(0, excess)) {
+        await archive(job.id);
+        remaining = remaining.filter((record) => record.id !== job.id);
+      }
+    }
+    return remaining;
+  }
   // The pilot runs one scheduler per private directory. All mutations use this queue.
   let tail: Promise<object | undefined> = Promise.resolve(undefined);
   let running = false;
@@ -181,11 +274,19 @@ export function createAutonomyChat({
         }
 
         const now = Date.now();
-        const jobs = await memory.list();
+        let jobs = await memory.list();
         if (
-          !checkBudget() || jobs.length >= maxRecords || jobs.some((job) => active(job) && owns(job, principal)) ||
-          jobs.filter((job) => owns(job, principal) && now - job.createdAt < 60_000).length >= 3
+          !checkBudget() || jobs.some((job) => active(job) && owns(job, principal)) ||
+          jobs.filter(active).length >= limits.globalActive ||
+          jobs.filter((job) => owns(job, principal) && now - job.createdAt < 60_000).length >= 3 ||
+          jobs.filter((job) => owns(job, principal) && now - job.createdAt < dayMs).length >= limits.perUserDaily
         ) return { status: 429 as const };
+        if (jobs.filter((job) => owns(job, principal)).length >= limits.perUser || jobs.length >= limits.global) {
+          jobs = await makeRoom(jobs, principal, now);
+        }
+        if (jobs.filter((job) => owns(job, principal)).length >= limits.perUser || jobs.length >= limits.global) {
+          return { status: 429 as const };
+        }
         const job: Job = {
           id, owner: { ...principal }, scope, instruction: requestInstruction, status: 'planned',
           createdAt: now, deadline: now + 30_000, attempts: 0,

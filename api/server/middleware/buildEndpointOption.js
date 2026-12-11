@@ -21,6 +21,8 @@ const { updateFilesUsage, getMessages } = require('~/models');
 const {
   chooseHighlanderRoute,
   needsOwnedHistory,
+  chooseVisionFallback,
+  needsVisionHistory,
 } = require('~/server/services/Highlander/coreRouter');
 
 const {isDemoImageRequest}=require('~/server/services/Highlander/demoImage');
@@ -37,7 +39,10 @@ async function buildEndpointOption(req, res, next) {
   // authorization, model validation and attachment handling in place.
   if (req.baseUrl.startsWith(EndpointURLs[EModelEndpoint.agents])) {
     let ownedHistory;
-    if (needsOwnedHistory(req.body, req.config) && req.user?.id) {
+    if (
+      (needsOwnedHistory(req.body, req.config) || needsVisionHistory(req.body, req.config)) &&
+      req.user?.id
+    ) {
       try {
         // This runs after conversation access validation. Read only the
         // current user's attachment/content-type metadata, never message text.
@@ -52,7 +57,11 @@ async function buildEndpointOption(req, res, next) {
     }
     const visual = req.config?.modelSpecs?.list?.find(item => item.name === 'highlander-general')?.preset;
     const demo = (isDemoImageRequest(req) || isDemoVideoRequest(req)) && req.body.spec === 'highlander-fast' && req.body.endpoint === 'groq' && visual?.endpoint === 'HIGHLANDER' && visual?.model === 'openrouter/free';
-    const route = demo ? {spec:'highlander-general',endpoint:'HIGHLANDER',model:'openrouter/free'} : chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory);
+    const route = demo
+      ? { spec: 'highlander-general', endpoint: 'HIGHLANDER', model: 'openrouter/free' }
+      : chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory) ??
+        // Always-on: photos never go to the text-only engine, even with CORE off.
+        chooseVisionFallback(req.body, req.config, process.env, ownedHistory);
     if (route) {
       Object.assign(req.body, route);
     }

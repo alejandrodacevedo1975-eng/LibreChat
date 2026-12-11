@@ -83,4 +83,64 @@ function chooseHighlanderRoute(body, config, env = process.env, ownedHistory) {
   return configuredRoute(config, PRO);
 }
 
-module.exports = { chooseHighlanderRoute, needsOwnedHistory };
+/*
+ * Always-on vision fallback (independent of HIGHLANDER_CORE_ENABLED).
+ * The default text modes run on a text-only engine, so a photo sent there
+ * fails. This rule only switches to the already configured visual mode
+ * (free router, no extra provider) when the request carries an image, or when
+ * a follow-up would resend earlier images. It never adds an LLM call.
+ * Disable with HIGHLANDER_VISION_FALLBACK=false.
+ */
+const TEXT_ONLY_ENDPOINTS = Object.freeze(['groq']);
+const TEXT_SPECS = Object.freeze([FAST, PRO]);
+
+function isImageFile(file) {
+  return typeof file?.type === 'string' && file.type.toLowerCase().startsWith('image/');
+}
+
+function visionFallbackApplies(body, config, env) {
+  if (env?.HIGHLANDER_VISION_FALLBACK === 'false' || !body || typeof body !== 'object') {
+    return false;
+  }
+  if (typeof body.endpoint !== 'string' ||
+      !TEXT_ONLY_ENDPOINTS.includes(body.endpoint.toLowerCase())) return false;
+  // Only the HIGHLANDER text modes (or no spec) are redirected.
+  if (body.spec != null && !TEXT_SPECS.includes(body.spec)) return false;
+  if (body.files != null && !Array.isArray(body.files)) return false;
+  return configuredRoute(config, VISUAL) != null;
+}
+
+function hasImageHistory(messages) {
+  return Array.isArray(messages) && messages.some((message) =>
+    Array.isArray(message?.files) && message.files.some(isImageFile));
+}
+
+/** True when a follow-up on a text-only mode must check earlier images. */
+function needsVisionHistory(body, config, env = process.env) {
+  if (!visionFallbackApplies(body, config, env) || isNew(body)) return false;
+  if (body.resendFiles === false) return false;
+  return !(Array.isArray(body.files) && body.files.some(isImageFile));
+}
+
+/**
+ * Returns the visual route when a text-only mode would receive images,
+ * otherwise null. `ownedHistory` is the current user's message metadata
+ * (`files.type`) for saved conversations.
+ */
+function chooseVisionFallback(body, config, env = process.env, ownedHistory) {
+  if (!visionFallbackApplies(body, config, env)) return null;
+  const files = Array.isArray(body.files) ? body.files : [];
+  const current = files.some(isImageFile);
+  const previous = !isNew(body) && body.resendFiles !== false && hasImageHistory(ownedHistory);
+  if (!current && !previous) return null;
+  return configuredRoute(config, VISUAL);
+}
+
+module.exports = {
+  chooseHighlanderRoute,
+  needsOwnedHistory,
+  chooseVisionFallback,
+  needsVisionHistory,
+  hasImageHistory,
+  isImageFile,
+};

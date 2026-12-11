@@ -23,6 +23,7 @@ const {
   sanitizeFilename,
   parseText,
   processAudioFile,
+  parseDocument,
   getStorageMetadata,
   sweepExpiredFiles: sweepExpiredFilesWithDeps,
   startExpiredFileSweep: startExpiredFileSweepWithDeps,
@@ -42,6 +43,13 @@ const { getRetentionExpiry } = require('./retention');
 const { getStrategyFunctions } = require('./strategies');
 const { determineFileType } = require('~/server/utils');
 const { STTService } = require('./Audio/STTService');
+const {
+  getDocumentLimits,
+  checkDocumentSize,
+  limitExtractedText,
+  documentErrorMessage,
+  shouldExtractDocumentText,
+} = require('./highlanderDocuments');
 const db = require('~/models');
 
 /**
@@ -665,6 +673,10 @@ const processAgentFileUpload = async ({ req, res, metadata }) => {
     throw new Error('No agent ID provided for agent file upload');
   }
 
+  if (!tool_resource && shouldExtractDocumentText({ metadata, mimetype: file.mimetype })) {
+    return await processHighlanderDocumentText({ req, res, file, file_id, temp_file_id });
+  }
+
   const isImage = file.mimetype.startsWith('image');
   let fileInfoMetadata;
   const entity_id = messageAttachment === true ? undefined : agent_id;
@@ -970,6 +982,61 @@ const processAgentFileUpload = async ({ req, res, metadata }) => {
   const result = await db.createFile(fileInfo, true);
 
   res.status(200).json({ message: 'Agent file uploaded and processed successfully', ...result });
+};
+
+/**
+ * HIGHLANDER: converts a chat attachment (PDF/DOCX/ODT/hojas) to text on the
+ * server with the local document parser, so text-only chat modes receive it
+ * as file context. No external OCR and no API spend. Responds directly with a
+ * Spanish message on validation or parsing errors.
+ */
+const processHighlanderDocumentText = async ({ req, res, file, file_id, temp_file_id }) => {
+  const limits = getDocumentLimits();
+  let fileSize = file.size;
+  if (typeof fileSize !== 'number') {
+    fileSize = (await fs.promises.stat(file.path)).size;
+  }
+  const sizeError = checkDocumentSize(fileSize, limits);
+  if (sizeError) {
+    return res.status(400).json({ message: sizeError });
+  }
+
+  let parsed;
+  try {
+    parsed = await parseDocument({ file, maxPages: limits.maxPages });
+  } catch (error) {
+    logger.warn(
+      `[HIGHLANDER] Document text extraction failed for "${file.originalname}": ${error?.message}`,
+    );
+    return res.status(400).json({ message: documentErrorMessage(error) });
+  }
+
+  const { text } = limitExtractedText(parsed?.text, limits.maxChars);
+  const retentionExpiry = await getAgentFileRetentionExpiry({
+    req,
+    messageAttachment: true,
+    tool_resource: undefined,
+  });
+  const fileInfo = {
+    ...removeNullishValues({
+      text,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      file_id,
+      temp_file_id,
+      user: req.user.id,
+      type: 'text/plain',
+      filepath: parsed?.filepath ?? FileSources.document_parser,
+      source: FileSources.text,
+      filename: file.originalname,
+      context: FileContext.message_attachment,
+      tenantId: req.user.tenantId,
+    }),
+    ...retentionExpiry,
+  };
+  const result = await db.createFile(fileInfo, true);
+  return res
+    .status(200)
+    .json({ message: 'Agent file uploaded and processed successfully', ...result });
 };
 
 /**

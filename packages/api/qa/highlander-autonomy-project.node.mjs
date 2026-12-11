@@ -47,6 +47,13 @@ test('natural language composes store, calculator and business projects with bou
   assert.equal(validatePlan({ ...store, theme: 'constructor' }), false);
   assert.equal(validatePlan({ ...store, sections: ['cart'] }), false);
   assert.equal(validatePlan({ ...store, products: [{ name: 'bad', price: -1 }] }), false);
+  const cop = interpret('Tienda con carrito llamada Mesas; productos: Mesa 4 puestos=290.000,Mesa 6 puestos=320000');
+  assert.deepEqual(cop.products, [
+    { name: 'Mesa 4 puestos', price: 290000 },
+    { name: 'Mesa 6 puestos', price: 320000 },
+  ]);
+  assert.match(compile(cop)['index.html'], /Mesa 4 puestos · \$290\.000/);
+  assert.equal(validatePlan({ ...cop, products: [{ name: 'big', price: 100_000_001 }] }), false);
 });
 
 test('supervisor diagnoses and corrects, keeps immutable versions and resumes a checkpoint', async (t) => {

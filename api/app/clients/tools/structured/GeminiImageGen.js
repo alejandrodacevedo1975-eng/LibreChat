@@ -22,6 +22,8 @@ const {
   hasDemoVideo,
   requestImageEdit,
 } = require('~/server/services/Highlander/imageEditing');
+const { claimImageEditSlot } = require('~/server/services/Highlander/imageEditQuota');
+const { spendPaused } = require('~/server/services/Highlander/spendPause');
 
 const completedHighlanderEdits = new WeakSet();
 const {generateDemoImage}=require('~/server/services/Highlander/demoImage');
@@ -392,6 +394,14 @@ function createGeminiImageTool(fields = {}) {
         if (!selected || !req.user?.id || String(selected.user) !== String(req.user.id)) {
           return errorResult(
             'No pude identificar la foto que quieres editar. Adjunta la foto y vuelve a intentarlo.',
+          );
+        }
+        if (await spendPaused()) {
+          return errorResult('La edición de fotos está en pausa por mantenimiento. Vuelve a intentarlo más tarde.');
+        }
+        if (!(await claimImageEditSlot(req.user.id))) {
+          return errorResult(
+            'Alcanzaste el límite diario de ediciones de fotos. Vuelve a intentarlo mañana.',
           );
         }
         completedHighlanderEdits.add(req);

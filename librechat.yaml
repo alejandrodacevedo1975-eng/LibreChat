@@ -73,6 +73,14 @@ modelSpecs:
           honestidad que el motor puede variar y no inventes su identidad. No atribuyas a la
           plataforma capacidades que no estén disponibles en esta conversación.
 
+# Documentos (PDF) adjuntos en el chat: el servidor extrae el texto localmente
+# (sin OCR externo ni gasto) y lo entrega como contexto. Este tope de tokens por
+# turno mantiene el contexto dentro de los límites del motor de texto gratuito.
+# Límites de tamaño/páginas/caracteres: HIGHLANDER_DOC_MAX_MB, HIGHLANDER_DOC_MAX_PAGES,
+# HIGHLANDER_DOC_MAX_CHARS (ver api/server/services/Files/highlanderDocuments.js).
+fileConfig:
+  fileTokenLimit: 5000
+
 endpoints:
   custom:
     - name: 'HIGHLANDER'
@@ -101,3 +109,14 @@ endpoints:
         reasoning_effort: 'low'
         useResponsesApi: false
       dropParams: ['stop', 'frequency_penalty', 'presence_penalty', 'frequencyPenalty', 'presencePenalty', 'logit_bias', 'logitBias', 'logprobs', 'top_logprobs', 'topLogprobs', 'reasoning_format']
+
+# HIGHLANDER: saldo nativo (1.000.000 tokenCredits = 1 USD). Límites por plan en commercialLimits.js
+balance:
+  enabled: true
+  startBalance: 100000
+  autoRefillEnabled: true
+  refillIntervalValue: 1
+  refillIntervalUnit: 'days'
+  refillAmount: 50000
+transactions:
+  enabled: true

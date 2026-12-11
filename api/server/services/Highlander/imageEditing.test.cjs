@@ -140,6 +140,9 @@ test('the chat tool uses the attached file and returns an image artifact once pe
       ...require('./imageEditing'),
       requestImageEdit: editor,
     },
+    // Daily quota is covered by qa/imageEditQuota.node.cjs; here a slot is always granted.
+    '~/server/services/Highlander/imageEditQuota': { claimImageEditSlot: async () => true },
+    '~/server/services/Highlander/spendPause': { spendPaused: async () => false },
   };
   const moduleStub = { exports: {} };
   vm.runInNewContext(
