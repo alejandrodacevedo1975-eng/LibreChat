@@ -109,7 +109,7 @@ function createCommercialLimits({ store, env = process.env, now = Date.now } = {
    * Antes de enviar un mensaje al chat. Cuenta el mensaje de forma atómica.
    * Devuelve photoEditsRemaining para que imageEditing desactive el editor si es 0.
    */
-  async function checkChat({ userId, text, body }) {
+  async function checkChat({ userId, text, body, deferMessageClaim = false }) {
     if (!limitsEnabled(env)) return { allowed: true, enforced: false };
     const id = String(userId ?? '');
     if (!USER_ID.test(id)) return deny('unavailable', 'free', planLimits('free', env));
@@ -133,8 +133,22 @@ function createCommercialLimits({ store, env = process.env, now = Date.now } = {
       }
       if (wantsEdit && photoEditsRemaining === 0) return deny('photo_edits', plan, limits, cap);
 
-      const claimed = await store.incrementDailyCounter(
-        JSON.stringify(['messages', id, dayKey(t, env)]), limits.messagesDay);
+      const key = JSON.stringify(['messages', id, dayKey(t, env)]);
+      if (deferMessageClaim) {
+        // Solo cuentan los mensajes que LLEGAN al proveedor: aquí solo se verifica el cupo;
+        // el contador se incrementa (atómico, una vez por mensaje) justo antes de la llamada
+        // HTTP al proveedor, desde providerBudget. Bloqueos previos no consumen cupo.
+        const used = await store.getDailyCounter(key);
+        if (!Number.isSafeInteger(used) || used < 0) return deny('unavailable', plan, limits);
+        if (!(limits.messagesDay > 0) || used >= limits.messagesDay) return deny('messages', plan, limits);
+        let claim = null;
+        const claimMessage = () => {
+          if (!claim) claim = store.incrementDailyCounter(key, limits.messagesDay).catch(() => false);
+          return claim;
+        };
+        return { allowed: true, enforced: true, plan, limits, photoEditsRemaining, claimMessage };
+      }
+      const claimed = await store.incrementDailyCounter(key, limits.messagesDay);
       if (!claimed) return deny('messages', plan, limits);
       return { allowed: true, enforced: true, plan, limits, photoEditsRemaining };
     } catch {

@@ -884,6 +884,10 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
     endpointType: endpointOption.endpointType,
     resendFiles: primaryConfig.resendFiles ?? true,
     maxContextTokens: primaryConfig.maxContextTokens,
+    // HIGHLANDER: el descuento nativo de créditos usa las mismas tarifas que el presupuesto atómico.
+    endpointTokenConfig: require('~/server/services/Highlander/providerBudget').endpointTokenConfigFor(
+      endpointConfig?.tokenConfig,
+    ),
     endpoint: isEphemeralAgentId(primaryConfig.id) ? primaryConfig.endpoint : EModelEndpoint.agents,
     subagentAggregatorsByToolCallId,
   });

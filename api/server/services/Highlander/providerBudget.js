@@ -195,8 +195,8 @@ function settleAll(store, budgets, reserved, actual) {
   return Promise.all(budgets.map((b) => store.settle(b.id, reserved, actual).catch(() => {})));
 }
 
-function blockedResponse() {
-  return new Response(JSON.stringify({ error: { message: 'HIGHLANDER: tope de gasto alcanzado o no verificable.', type: 'highlander_budget' } }), {
+function blockedResponse(message = 'HIGHLANDER: tope de gasto alcanzado o no verificable.') {
+  return new Response(JSON.stringify({ error: { message, type: 'highlander_budget' } }), {
     status: 402, headers: { 'content-type': 'application/json', 'x-should-retry': 'false' },
   });
 }
@@ -227,6 +227,18 @@ function guardFetch(baseFetch, deps) {
     if (!budgets) return blockedResponse();
     const reserved = await reserveAll(store, budgets, call.maxMicro);
     if (!reserved) return blockedResponse();
+    // Cupo diario de mensajes: se descuenta (una sola vez por mensaje, atómico) solo cuando la
+    // llamada va a salir hacia el proveedor. Si no hay cupo, el proveedor NO se llama y la reserva
+    // se libera completa (costo real 0, sin conciliación pendiente).
+    const ctx = context.getStore();
+    if (ctx && typeof ctx.claimMessage === 'function') {
+      let ok = false;
+      try { ok = (await ctx.claimMessage()) === true; } catch { ok = false; }
+      if (!ok) {
+        await settleAll(store, reserved, call.maxMicro, 0);
+        return blockedResponse('HIGHLANDER: límite diario de mensajes alcanzado.');
+      }
+    }
     let settled = false;
     const finish = (usage, reason) => {
       if (settled) return;
@@ -274,7 +286,29 @@ function guardFetch(baseFetch, deps) {
   };
 }
 
+/**
+ * Tarifas para el descuento NATIVO de créditos (endpointTokenConfig de LibreChat) iguales a las
+ * del presupuesto atómico: así el saldo del usuario baja lo mismo que registra el presupuesto.
+ * Solo para endpoints que declaran tokenConfig en librechat.yaml (groq/OpenRouter); se conserva
+ * `context` del yaml y las tarifas del presupuesto (DEFAULT_RATES + HIGHLANDER_PROVIDER_RATES) ganan.
+ */
+function endpointTokenConfigFor(yamlTokenConfig, env = process.env) {
+  if (!yamlTokenConfig || typeof yamlTokenConfig !== 'object') return undefined;
+  const out = {};
+  for (const [model, v] of Object.entries(yamlTokenConfig)) {
+    if (v && typeof v === 'object') out[model] = { ...v };
+  }
+  let extra = {};
+  try { extra = env.HIGHLANDER_PROVIDER_RATES ? JSON.parse(env.HIGHLANDER_PROVIDER_RATES) : {}; } catch { extra = {}; }
+  for (const model of new Set([...Object.keys(DEFAULT_RATES), ...Object.keys(extra || {})])) {
+    const r = rateFor(model, env);
+    if (r) out[model] = { ...(out[model] || {}), prompt: r.prompt, completion: r.completion };
+  }
+  return out;
+}
+
 let installed = false;
+function providerBudgetInstalled() { return installed; }
 /** Se llama una vez al arrancar el servidor. Desactivable solo con HIGHLANDER_PROVIDER_BUDGET_ENABLED=false. */
 function installProviderBudget(env = process.env) {
   if (installed || env.HIGHLANDER_PROVIDER_BUDGET_ENABLED === 'false') return false;
@@ -294,5 +328,5 @@ function installProviderBudget(env = process.env) {
 module.exports = {
   COLLECTION, RECONCILIATION_COLLECTION, DEFAULT_RATES, CEILING_RATE, runWithContext, budgetsFor, prepareCall, parseUsage,
   actualMicro, createMemoryBudgetStore, createMongoBudgetStore, reserveAll, guardFetch,
-  installProviderBudget, stagingCapMicro, colombiaDay,
+  installProviderBudget, stagingCapMicro, colombiaDay, providerBudgetInstalled, endpointTokenConfigFor,
 };
