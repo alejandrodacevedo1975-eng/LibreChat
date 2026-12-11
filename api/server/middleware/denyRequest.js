@@ -3,6 +3,7 @@ const { sendEvent } = require('@librechat/api');
 const { getResponseSender, Constants } = require('librechat-data-provider');
 const { sendError } = require('~/server/middleware/error');
 const { saveMessage } = require('~/models');
+const { publicSender } = require('~/server/services/Highlander/publicModels');
 
 /**
  * Denies a request by sending an error message and optionally saves the user's message.
@@ -54,7 +55,7 @@ const denyRequest = async (req, res, errorMessage) => {
   }
 
   return await sendError(req, res, {
-    sender: getResponseSender(req.body),
+    sender: publicSender(getResponseSender(req.body)),
     messageId: crypto.randomUUID(),
     conversationId,
     parentMessageId: userMessage.messageId,

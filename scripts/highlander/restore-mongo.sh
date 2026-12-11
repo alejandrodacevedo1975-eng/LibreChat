@@ -7,7 +7,7 @@
 #   Nunca se imprime ni va en la línea de comandos (archivo de configuración temporal 0600).
 # - Verifica sha256 contra el manifiesto ANTES de restaurar y compara conteos DESPUÉS.
 # Uso:
-#   RESTORE_MONGO_URI=... scripts/highlander/restore-mongo.sh --archive /respaldos/LibreChat-...archive.gz \
+#   RESTORE_MONGO_URI=... bash scripts/highlander/restore-mongo.sh --archive /respaldos/LibreChat-...archive.gz \
 #     [--manifest archivo.manifest.json] [--target-db nombre] [--drop --confirm "SOBRESCRIBIR nombre"]
 # Códigos de salida: 0 verificado, 1 uso, 2 integridad/herramienta, 3 conteos no coinciden.
 set -euo pipefail

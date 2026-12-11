@@ -6,7 +6,7 @@
 # - Opcional: cifrado con GPG (--gpg-recipient) y archivo de estado para el panel admin
 #   (HIGHLANDER_BACKUP_STATUS_FILE).
 # Uso:
-#   MONGO_URI=... scripts/highlander/backup-mongo.sh --out /respaldos [--db LibreChat] [--gpg-recipient ID]
+#   MONGO_URI=... bash scripts/highlander/backup-mongo.sh --out /respaldos [--db LibreChat] [--gpg-recipient ID]
 # No ejecutar contra producción sin autorización del propietario.
 set -euo pipefail
 umask 077

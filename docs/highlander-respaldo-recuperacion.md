@@ -3,6 +3,7 @@
 Estado: scripts listos y probados **solo con herramientas simuladas** (stubs de `mongodump`/`mongorestore`). Todavía **no** se han ejecutado contra ninguna base real. Hay que hacer el primer respaldo y una restauración de prueba en staging, con autorización del propietario.
 
 ## Requisitos
+- Ejecuta siempre los scripts con `bash` delante (`bash scripts/highlander/backup-mongo.sh …`): en GitHub se guardan sin permiso de ejecución.
 - MongoDB Database Tools (`mongodump`, `mongorestore`) ≥ 100.3, porque los scripts usan `--config`. También `node`, `sha256sum` y, si se cifra, `gpg`.
 - La conexión se pasa **solo por variable de entorno**:
   - `MONGO_URI`: la base de origen.
@@ -12,7 +13,7 @@ Estado: scripts listos y probados **solo con herramientas simuladas** (stubs de 
 
 ## Respaldo
 ```bash
-MONGO_URI="$MONGO_URI" scripts/highlander/backup-mongo.sh --out /ruta/segura/respaldos \
+MONGO_URI="$MONGO_URI" bash scripts/highlander/backup-mongo.sh --out /ruta/segura/respaldos \
   [--db LibreChat] [--gpg-recipient <ID-de-clave-pública>]
 ```
 Genera estos archivos:
@@ -36,7 +37,7 @@ Recomendaciones:
 
 ## Restauración (por defecto, a una base NUEVA)
 ```bash
-RESTORE_MONGO_URI="$URI_CLUSTER_PRUEBAS" scripts/highlander/restore-mongo.sh \
+RESTORE_MONGO_URI="$URI_CLUSTER_PRUEBAS" bash scripts/highlander/restore-mongo.sh \
   --archive /ruta/LibreChat-20261211T030000Z.archive.gz
 ```
 1. Verifica que el `sha256` del archivo coincida con el manifiesto **antes** de tocar la base. Si no coincide, sale con código 2.
@@ -46,7 +47,7 @@ RESTORE_MONGO_URI="$URI_CLUSTER_PRUEBAS" scripts/highlander/restore-mongo.sh \
 
 ### Sobrescribir la base original (solo emergencias, con autorización del propietario)
 ```bash
-MONGO_URI=... scripts/highlander/restore-mongo.sh --archive <archivo> \
+MONGO_URI=... bash scripts/highlander/restore-mongo.sh --archive <archivo> \
   --target-db LibreChat --drop --confirm "SOBRESCRIBIR LibreChat"
 ```
 Sin la frase exacta `SOBRESCRIBIR <base_destino>`, el script se niega a:

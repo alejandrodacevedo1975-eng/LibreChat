@@ -163,9 +163,9 @@ function createHandlers({ control, monitors = {}, resolvePlan, commercialLimits,
         } catch { state = 'ilegible'; }
       }
       return { status: 200, body: { state, last, procedure: [
-        'Respaldo: MONGO_URI en el entorno (nunca en archivos) y ejecutar scripts/highlander/backup-mongo.sh --out <carpeta>.',
+        'Respaldo: MONGO_URI en el entorno (nunca en archivos) y ejecutar bash scripts/highlander/backup-mongo.sh --out <carpeta>.',
         'El script genera archivo .archive.gz, manifiesto con conteos por colección y sha256.',
-        'Restauración de prueba: scripts/highlander/restore-mongo.sh --archive <archivo> (restaura en una base NUEVA <base>_restore_<fecha>).',
+        'Restauración de prueba: bash scripts/highlander/restore-mongo.sh --archive <archivo> (restaura en una base NUEVA <base>_restore_<fecha>).',
         'Sobrescribir la base original solo con --target-db <base> --confirm "SOBRESCRIBIR <base>" y autorización del propietario.',
         'Documento completo: docs/highlander-respaldo-recuperacion.md.',
       ] } };
