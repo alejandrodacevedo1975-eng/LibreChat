@@ -64,6 +64,8 @@ async function generateDemoImage({req,prompt,env=process.env,signal,fetchImpl=fe
   if(signal?.aborted)throw Error('demo_aborted');
   state.used=true;
   if(!await reserve())throw Error('demo_limit');
+  const charge=await require('./unifiedCharge').chargeUnified(String(req.user.id),'demo_image',env);
+  if(!charge.allowed)throw Error('demo_credits');
   const timeout=AbortSignal.timeout(100000);
   const res=await fetchImpl('https://openrouter.ai/api/v1/images',{
     method:'POST',redirect:'error',

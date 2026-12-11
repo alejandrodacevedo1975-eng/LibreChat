@@ -147,6 +147,10 @@ export async function initializeCustom({
     (await cache.get(tokenKey));
 
   endpointTokenConfig = (cachedConfig as EndpointTokenConfig) || undefined;
+  if (hasTokenConfig) {
+    /** HIGHLANDER: tarifas reales declaradas en librechat.yaml; un modelo no listado cobra defaultRate. */
+    endpointTokenConfig = (endpointConfig as Record<string, unknown>).tokenConfig as EndpointTokenConfig;
+  }
 
   if (
     FetchTokenConfig[endpoint.toLowerCase() as keyof typeof FetchTokenConfig] &&

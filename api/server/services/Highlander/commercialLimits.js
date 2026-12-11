@@ -60,7 +60,24 @@ const MESSAGES = Object.freeze({
     : `Alcanzaste el límite diario de ediciones de fotos de tu plan ${p} (${cap} por día). Vuelve mañana.`,
   storage: (p, l) => `Superaste el almacenamiento de tu plan ${p} (${l.storageMb} MB). Elimina archivos o mejora tu plan.`,
   unavailable: () => 'No pudimos verificar tu cupo en este momento. Intenta de nuevo en unos minutos.',
+  balance: () => 'No tienes créditos suficientes para esta operación.',
 });
+
+const OPERATION_ENV = Object.freeze({
+  photo_edit: 'HIGHLANDER_CREDITS_PHOTO_EDIT',
+  demo_image: 'HIGHLANDER_CREDITS_DEMO_IMAGE',
+  demo_video: 'HIGHLANDER_CREDITS_DEMO_VIDEO',
+});
+
+/** Créditos fijos por operación; null si la operación no existe o el valor es inválido. */
+function operationCredits(kind, env = process.env) {
+  const name = OPERATION_ENV[kind];
+  if (!name) return null;
+  const raw = env[name];
+  if (raw == null || raw === '') return 0;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 0 && n <= 100000 ? n : null;
+}
 
 function deny(reason, plan, limits, extra) {
   const name = PLAN_NAMES[plan] ?? PLAN_NAMES.free;
@@ -159,10 +176,38 @@ function createCommercialLimits({ store, env = process.env, now = Date.now } = {
     };
   }
 
-  return { resolvePlan, checkChat, checkStorage, summary };
+  /**
+   * Saldo único: edición de fotos, imagen y video descuentan del mismo saldo de créditos que el chat
+   * (1 crédito = creditUnit tokenCredits) y cuentan contra creditsDay del plan. Costo fijo por
+   * operación en HIGHLANDER_CREDITS_<OPERACION>; 0 o ausente = sin cobro (por defecto, hasta aprobación).
+   */
+  async function chargeOperation({ userId, kind }) {
+    const credits = operationCredits(kind, env);
+    if (credits === null) return { allowed: false, reason: 'unavailable', charged: 0 };
+    if (credits === 0) return { allowed: true, charged: 0 };
+    const id = String(userId ?? '');
+    let plan = 'free';
+    let limits = planLimits(plan, env);
+    try {
+      if (!USER_ID.test(id)) return deny('unavailable', plan, limits);
+      plan = await resolvePlan(id);
+      limits = planLimits(plan, env);
+      const unit = creditUnit(env);
+      const amount = credits * unit;
+      const spent = await store.creditsSpentSince(id, dayStart(now(), env));
+      if (!Number.isFinite(spent) || spent < 0) return deny('unavailable', plan, limits);
+      if (limitsEnabled(env) && spent + amount > limits.creditsDay * unit) return deny('credits', plan, limits);
+      if (!(await store.debitCredits(id, amount, { kind, credits }))) return deny('balance', plan, limits);
+      return { allowed: true, charged: credits, plan };
+    } catch {
+      return deny('unavailable', plan, limits);
+    }
+  }
+
+  return { resolvePlan, checkChat, checkStorage, summary, chargeOperation };
 }
 
 module.exports = {
   createCommercialLimits, limitsEnabled, dayKey, dayStart, hasEditIntent, hasImageFiles,
-  globalEditCap, MESSAGES, intFromEnv,
+  globalEditCap, MESSAGES, intFromEnv, operationCredits, OPERATION_ENV,
 };

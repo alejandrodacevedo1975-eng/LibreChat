@@ -25,7 +25,7 @@ test('prueba IA en staging: exige tope válido ≤ 0.20 USD', async () => {
 test('prueba IA en staging: bloquea al alcanzar el tope y respeta la pausa', async () => {
   const under = [{ day: today, spentCredits: 100000, promptTokens: 1000, completionTokens: 1000 }];
   const over = [{ day: today, spentCredits: 200000, promptTokens: 0, completionTokens: 0 }];
-  const byTokens = [{ day: today, spentCredits: 0, promptTokens: 0, completionTokens: 250000 }];
+  const byTokens = [{ day: today, spentCredits: 0, promptTokens: 0, completionTokens: 210000 }];
   assert.equal(await spendPaused(budget, store(false, under)), false);
   assert.equal(await spendPaused(budget, store(false, over)), true);
   assert.equal(await spendPaused(budget, store(false, byTokens)), true);
@@ -38,7 +38,7 @@ test('prueba IA en staging: bloquea al alcanzar el tope y respeta la pausa', asy
 test('gasto: ignora días anteriores y toma el mayor estimado', () => {
   const rows = [
     { day: '2000-01-01', spentCredits: 9e9 },
-    { day: today, spentCredits: 1000, promptTokens: 1e6, completionTokens: 0 },
+    { day: today, spentCredits: 1000, promptTokens: 4e5, completionTokens: 0 },
   ];
   assert.ok(Math.abs(spentUsd(rows, today) - 0.2) < 1e-9);
 });

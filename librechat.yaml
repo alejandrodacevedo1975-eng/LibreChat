@@ -94,6 +94,9 @@ endpoints:
       titleModel: 'openrouter/free'
       modelDisplayLabel: 'HIGHLANDER'
       dropParams: ['stop']
+      # Tarifa real (USD por millón de tokens): openrouter/free no cobra.
+      tokenConfig:
+        'openrouter/free': { prompt: 0, completion: 0, context: 131072 }
     # Set GROQ_API_KEY in the server's private .env before using.
     - name: 'groq'
       apiKey: '${GROQ_API_KEY}'
@@ -105,6 +108,10 @@ endpoints:
         fetch: false
       titleConvo: false
       modelDisplayLabel: 'HIGHLANDER'
+      # Tarifa oficial Groq (USD por millón de tokens, lista vigente dic-2026); revisar si Groq cambia precios.
+      tokenConfig:
+        'openai/gpt-oss-20b': { prompt: 0.17, completion: 0.36, context: 131072 }
+        'openai/gpt-oss-120b': { prompt: 0.33, completion: 0.71, context: 131072 }
       addParams:
         reasoning_effort: 'low'
         useResponsesApi: false
@@ -114,7 +121,7 @@ endpoints:
 balance:
   enabled: true
   startBalance: 100000
-  autoRefillEnabled: true
+  autoRefillEnabled: false
   refillIntervalValue: 1
   refillIntervalUnit: 'days'
   refillAmount: 50000

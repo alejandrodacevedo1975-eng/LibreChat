@@ -52,6 +52,8 @@ async function submitDemoVideo({req,prompt,env=process.env,signal,fetchImpl=fetc
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>2000||signal?.aborted)throw Error('demo_invalid_prompt');
  state.used=true;
  if(!await reserve())throw Error('demo_limit');
+ const charge=await require('./unifiedCharge').chargeUnified(String(req.user.id),'demo_video',env);
+ if(!charge.allowed)throw Error('demo_credits');
  await fs.mkdir(dir,{recursive:true,mode:0o700});
  const id=randomUUID();
  // Write intent before the charged request. Unknown outcomes never resubmit.

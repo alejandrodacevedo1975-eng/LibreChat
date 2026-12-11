@@ -24,6 +24,7 @@ const {
 } = require('~/server/services/Highlander/imageEditing');
 const { claimImageEditSlot } = require('~/server/services/Highlander/imageEditQuota');
 const { spendPaused } = require('~/server/services/Highlander/spendPause');
+const { chargeUnified } = require('~/server/services/Highlander/unifiedCharge');
 
 const completedHighlanderEdits = new WeakSet();
 const {generateDemoImage}=require('~/server/services/Highlander/demoImage');
@@ -403,6 +404,10 @@ function createGeminiImageTool(fields = {}) {
           return errorResult(
             'Alcanzaste el límite diario de ediciones de fotos. Vuelve a intentarlo mañana.',
           );
+        }
+        const charge = await chargeUnified(req.user.id, 'photo_edit');
+        if (!charge.allowed) {
+          return errorResult(charge.message ?? 'No pudimos verificar tus créditos. Intenta de nuevo más tarde.');
         }
         completedHighlanderEdits.add(req);
         try {

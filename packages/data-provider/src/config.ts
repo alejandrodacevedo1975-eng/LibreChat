@@ -636,6 +636,16 @@ export const endpointSchema = baseEndpointSchema.merge(
       .optional(),
     directEndpoint: z.boolean().optional(),
     titleMessageRole: z.enum(['system', 'user', 'assistant']).optional(),
+    /** HIGHLANDER: tarifas reales por modelo en USD por millón de tokens (1 tokenCredit = 1e-6 USD). */
+    tokenConfig: z
+      .record(
+        z.object({
+          prompt: z.number().nonnegative(),
+          completion: z.number().nonnegative(),
+          context: z.number().int().positive().optional(),
+        }),
+      )
+      .optional(),
   }),
 );
 

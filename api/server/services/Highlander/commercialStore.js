@@ -65,6 +65,14 @@ function createMemoryCommercialStore({ editModels = [] } = {}) {
       grants.add(orderId);
       return true;
     },
+    async debitCredits(user, amount, meta) {
+      const balance = state.balances.get(user) ?? 0;
+      if (balance < amount) return false;
+      state.balances.set(user, balance - amount);
+      state.transactions.push({ user, tokenType: 'credits', tokenValue: -amount, rawAmount: -amount,
+        context: 'highlander_operation', model: 'highlander-' + meta.kind, createdAt: new Date(), meta });
+      return true;
+    },
     async grantCredits(user, amount, meta) {
       state.balances.set(user, (state.balances.get(user) ?? 0) + amount);
       state.transactions.push({ user, tokenType: 'credits', tokenValue: amount, rawAmount: amount,
@@ -159,6 +167,15 @@ function createMongoCommercialStore({ mongoose, editModels = [] }) {
       const r = await col('highlander_payment_orders_v1').updateOne(
         { _id: orderId, status: 'paid', creditsGranted: { $ne: true } }, { $set: { creditsGranted: true } });
       return r.modifiedCount === 1;
+    },
+    async debitCredits(user, amount, meta) {
+      // $inc atómico condicionado al saldo y transacción nativa negativa: cuenta en creditsDay del plan.
+      const r = await model('Balance').updateOne({ user: oid(user), tokenCredits: { $gte: amount } },
+        { $inc: { tokenCredits: -amount } });
+      if (r.modifiedCount !== 1) return false;
+      await model('Transaction').create({ user: oid(user), tokenType: 'credits', context: 'highlander_operation',
+        model: 'highlander-' + meta.kind, rawAmount: -amount, tokenValue: -amount, rate: 1 });
+      return true;
     },
     async grantCredits(user, amount, meta) {
       // Transacción nativa de tipo 'credits' (auditable en el panel) y $inc atómico del saldo.

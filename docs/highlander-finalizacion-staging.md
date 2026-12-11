@@ -46,6 +46,11 @@ Sin valores secretos. Configurar en Railway STAGING (`e0ad3407-71fc-4911-b910-10
 
 ## Prueba con IA real en STAGING (tope de gasto)
 - `HIGHLANDER_STAGING_AI_TEST=true` + `HIGHLANDER_STAGING_AI_BUDGET_USD` (0 < tope ≤ 0.20) habilitan la prueba. Sin tope válido, todo gasto queda bloqueado.
-- El servidor bloquea chat y editor de fotos en cuanto el gasto del día (UTC) alcanza el tope: toma el mayor entre créditos descontados y tokens a tarifa techo (0,20/0,80 USD por millón).
+- El servidor bloquea chat y editor de fotos en cuanto el gasto del día (UTC) alcanza el tope: toma el mayor entre créditos descontados y tokens a tarifa techo (0,50/1,00 USD por millón).
 - El guardia pre-deploy de Railway STAGING solo admite `GROQ_API_KEY` y `OPENROUTER_KEY` con esas dos variables; cualquier otra clave de proveedor sigue rechazada.
 - Al terminar: reactivar la pausa de gasto, quitar las claves y `HIGHLANDER_STAGING_AI_TEST`.
+
+## Saldo único y tarifas reales
+- `balance.autoRefillEnabled: false`: sin recargas automáticas hasta que Alejandro apruebe cantidades.
+- Edición de fotos, imagen demo y video demo descuentan del mismo saldo (1 crédito = 1.000 tokenCredits = USD 0,001) con costo fijo por operación: `HIGHLANDER_CREDITS_PHOTO_EDIT`, `HIGHLANDER_CREDITS_DEMO_IMAGE`, `HIGHLANDER_CREDITS_DEMO_VIDEO`. Por defecto 0 = sin cobro. Cuentan contra creditsDay del plan.
+- `tokenConfig` por endpoint custom en librechat.yaml: tarifas reales por modelo (USD por millón). LibreChat por defecto cobraba gpt-oss-20b a 0,05/0,20, por debajo de la tarifa Groq vigente.

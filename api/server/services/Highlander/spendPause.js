@@ -8,7 +8,7 @@
  * los créditos descontados (1.000.000 = 1 USD) y los tokens a una tarifa techo.
  */
 const STAGING_MAX_BUDGET_USD = 0.2;
-const CEILING_USD_PER_TOKEN = { prompt: 0.2 / 1e6, completion: 0.8 / 1e6 };
+const CEILING_USD_PER_TOKEN = { prompt: 0.5 / 1e6, completion: 1.0 / 1e6 };
 
 function stagingBudgetUsd(env) {
   const n = Number(env.HIGHLANDER_STAGING_AI_BUDGET_USD);
