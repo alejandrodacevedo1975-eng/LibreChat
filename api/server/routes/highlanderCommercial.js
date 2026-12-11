@@ -18,16 +18,8 @@ const USER_ID = /^[a-f0-9]{24}$/i;
 /** POST /api/agents/chat[/:endpoint] — no aplica a /abort ni a GET de streams. */
 const chatLimits = express.Router();
 const SPEND_PAUSED = 'HIGHLANDER está en pausa de gasto por mantenimiento. Intenta de nuevo más tarde.';
-/** Corte de gasto del panel admin (HIGHLANDER_SPEND_GATE_ENABLED=true). Falla cerrado. */
-async function spendPaused() {
-  if (process.env.HIGHLANDER_SPEND_GATE_ENABLED !== 'true') return false;
-  try {
-    const { spendControl } = require('~/server/routes/admin/highlander-adminStore');
-    return (await spendControl.spendBlocked()).blocked === true;
-  } catch {
-    return true;
-  }
-}
+/** Corte de gasto del panel admin y tope de la prueba IA de STAGING. Falla cerrado. */
+const { spendPaused } = require('~/server/services/Highlander/spendPause');
 async function enforceChatLimits(req, res, next) {
   try {
     if (await spendPaused()) return await denyRequest(req, res, SPEND_PAUSED);

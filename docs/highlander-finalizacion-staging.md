@@ -43,3 +43,9 @@ Sin valores secretos. Configurar en Railway STAGING (`e0ad3407-71fc-4911-b910-10
 - Prueba local real (sin IA) del cupo de edición: `node --test api/server/services/Highlander/qa/imageEditQuota.node.cjs` → 3/3.
 - Nueva aserción en `packages/api/qa/highlander-autonomy-project.node.mjs` para precios en pesos (pendiente de ejecución en CI).
 - El resto de suites (Jest, build del cliente) debe correr en GitHub Actions; ver el informe de finalización.
+
+## Prueba con IA real en STAGING (tope de gasto)
+- `HIGHLANDER_STAGING_AI_TEST=true` + `HIGHLANDER_STAGING_AI_BUDGET_USD` (0 < tope ≤ 0.20) habilitan la prueba. Sin tope válido, todo gasto queda bloqueado.
+- El servidor bloquea chat y editor de fotos en cuanto el gasto del día (UTC) alcanza el tope: toma el mayor entre créditos descontados y tokens a tarifa techo (0,20/0,80 USD por millón).
+- El guardia pre-deploy de Railway STAGING solo admite `GROQ_API_KEY` y `OPENROUTER_KEY` con esas dos variables; cualquier otra clave de proveedor sigue rechazada.
+- Al terminar: reactivar la pausa de gasto, quitar las claves y `HIGHLANDER_STAGING_AI_TEST`.
