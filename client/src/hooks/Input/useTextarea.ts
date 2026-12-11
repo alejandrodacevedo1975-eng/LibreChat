@@ -95,7 +95,7 @@ export default function useTextarea({
         return localize('com_endpoint_message_not_appendable');
       }
 
-      if (['highlander', 'groq'].includes(currentEndpoint.toLowerCase())) {
+      if (['highlander', 'groq', 'highlander-texto'].includes(currentEndpoint.toLowerCase())) {
         return 'Mensaje HIGHLANDER';
       }
 

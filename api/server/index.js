@@ -201,6 +201,9 @@ const startServer = async () => {
   /* Per-request capability cache — must be registered before any route that calls hasCapability */
   app.use(capabilityContextMiddleware);
 
+  /* HIGHLANDER: sin nombres reales de proveedores/modelos hacia clientes no ADMIN (alias ↔ real). */
+  app.use(require('~/server/services/Highlander/publicAliases').createPublicAliasesMiddleware());
+
   /* Pre-auth tenant context for unauthenticated routes that need tenant scoping.
    * The reverse proxy / auth gateway sets `X-Tenant-Id` header for multi-tenant deployments. */
   app.use('/oauth', preAuthTenantMiddleware, routes.oauth);

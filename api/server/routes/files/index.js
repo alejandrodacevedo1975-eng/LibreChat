@@ -58,6 +58,8 @@ const initialize = async () => {
     restoreTenantContextFromReq,
   );
 
+  /* HIGHLANDER: alias comerciales de endpoint/modelo → nombres reales tras multer. */
+  router.use(require('~/server/services/Highlander/publicAliases').unmaskBodyMiddleware);
   router.use('/', files);
   router.use('/images', images);
   router.use('/images/avatar', avatar);

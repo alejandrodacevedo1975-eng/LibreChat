@@ -9,6 +9,7 @@ const {
   fileConfig: defaultFileConfig,
 } = require('librechat-data-provider');
 const { getAppConfig } = require('~/server/services/Config');
+const { toReal: toRealEndpoint } = require('~/server/services/Highlander/publicAliases');
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -56,7 +57,8 @@ const createFileFilter = (customFileConfig) => {
       return cb(null, true);
     }
 
-    const endpoint = req.body.endpoint;
+    const endpoint = toRealEndpoint(req.body.endpoint);
+    req.body.endpoint = endpoint;
     const endpointType = req.body.endpointType;
     const endpointFileConfig = getEndpointFileConfig({
       fileConfig: customFileConfig,

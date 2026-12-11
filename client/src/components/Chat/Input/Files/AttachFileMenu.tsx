@@ -177,7 +177,7 @@ const AttachFileMenu = ({
         currentProvider = Providers.OPENROUTER;
       }
 
-      const highlanderEndpoints = ['highlander', 'groq'];
+      const highlanderEndpoints = ['highlander', 'groq', 'highlander-texto'];
       if (
         local &&
         [currentProvider, endpoint].some((name) =>

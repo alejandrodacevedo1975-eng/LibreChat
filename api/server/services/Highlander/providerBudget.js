@@ -37,6 +37,41 @@ const STAGING_MAX_USD = 0.2;
 const context = new AsyncLocalStorage();
 const runWithContext = (ctx, fn) => context.run(ctx, fn);
 
+/** Marca en el contexto del mensaje que una llamada se bloqueó ANTES de salir al proveedor. */
+function markBlocked() {
+  const ctx = context.getStore();
+  if (ctx && typeof ctx === 'object') ctx.providerBlocked = true;
+}
+/** Marca que al menos una llamada SÍ salió hacia el proveedor (puede haber costo real). */
+function markReached() {
+  const ctx = context.getStore();
+  if (ctx && typeof ctx === 'object') ctx.providerReached = true;
+}
+/**
+ * ¿Se permite el descuento NATIVO de LibreChat (spendTokens) en este contexto?
+ * No, solo cuando el mensaje fue bloqueado antes del proveedor y ninguna llamada llegó a salir:
+ * en ese caso LibreChat descontaría una estimación de tokens que nadie consumió.
+ * Si alguna llamada salió (o no hay contexto HIGHLANDER), se descuenta como siempre.
+ */
+function nativeSpendAllowed() {
+  const ctx = context.getStore();
+  return !(ctx && ctx.providerBlocked === true && ctx.providerReached !== true);
+}
+/** Envuelve spendTokens/spendStructuredTokens del módulo de modelos (una sola vez). */
+function wrapSpendMethods(db) {
+  if (!db || db.__highlanderSpendWrapped) return false;
+  for (const name of ['spendTokens', 'spendStructuredTokens']) {
+    const original = db[name];
+    if (typeof original !== 'function') continue;
+    db[name] = async function highlanderSpend(...args) {
+      if (!nativeSpendAllowed()) return undefined; // bloqueado antes del proveedor: no descontar nada
+      return original.apply(this, args);
+    };
+  }
+  Object.defineProperty(db, '__highlanderSpendWrapped', { value: true });
+  return true;
+}
+
 function usdToMicro(usd) { return Math.round(Number(usd) * 1e6); }
 
 function stagingCapMicro(env) {
@@ -224,9 +259,9 @@ function guardFetch(baseFetch, deps) {
       budgets = budgetsFor({ env, settings, ctx: context.getStore(), nowMs: now() });
       call = prepareCall(url, init.body ?? null, env);
     } catch { budgets = null; }
-    if (!budgets) return blockedResponse();
+    if (!budgets) { markBlocked(); return blockedResponse(); }
     const reserved = await reserveAll(store, budgets, call.maxMicro);
-    if (!reserved) return blockedResponse();
+    if (!reserved) { markBlocked(); return blockedResponse(); }
     // Cupo diario de mensajes: se descuenta (una sola vez por mensaje, atómico) solo cuando la
     // llamada va a salir hacia el proveedor. Si no hay cupo, el proveedor NO se llama y la reserva
     // se libera completa (costo real 0, sin conciliación pendiente).
@@ -236,6 +271,7 @@ function guardFetch(baseFetch, deps) {
       try { ok = (await ctx.claimMessage()) === true; } catch { ok = false; }
       if (!ok) {
         await settleAll(store, reserved, call.maxMicro, 0);
+        markBlocked();
         return blockedResponse('HIGHLANDER: límite diario de mensajes alcanzado.');
       }
     }
@@ -254,6 +290,7 @@ function guardFetch(baseFetch, deps) {
       }
     };
     let res;
+    markReached();
     try {
       res = await baseFetch(input, call.body === init.body ? init : { ...init, body: call.body });
     } catch (error) {
@@ -321,6 +358,9 @@ function installProviderBudget(env = process.env) {
     return spendControl.getSettings();
   };
   globalThis.fetch = guardFetch(globalThis.fetch.bind(globalThis), { store, getSettings, env });
+  // Un mensaje bloqueado antes del proveedor no descuenta nada del saldo nativo.
+  // eslint-disable-next-line global-require
+  wrapSpendMethods(require('~/models'));
   installed = true;
   return true;
 }
@@ -329,4 +369,5 @@ module.exports = {
   COLLECTION, RECONCILIATION_COLLECTION, DEFAULT_RATES, CEILING_RATE, runWithContext, budgetsFor, prepareCall, parseUsage,
   actualMicro, createMemoryBudgetStore, createMongoBudgetStore, reserveAll, guardFetch,
   installProviderBudget, stagingCapMicro, colombiaDay, providerBudgetInstalled, endpointTokenConfigFor,
+  nativeSpendAllowed, wrapSpendMethods,
 };

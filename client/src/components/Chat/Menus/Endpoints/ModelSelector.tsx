@@ -16,7 +16,7 @@ import { CustomMenu as Menu } from './CustomMenu';
 import DialogManager from './DialogManager';
 import { useLocalize } from '~/hooks';
 
-const HIGHLANDER_ENDPOINTS = new Set(['highlander', 'groq']);
+const HIGHLANDER_ENDPOINTS = new Set(['highlander', 'groq', 'highlander-texto']);
 
 const defaultInterface = getConfigDefaults().interface;
 
