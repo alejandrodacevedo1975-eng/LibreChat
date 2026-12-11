@@ -58,13 +58,13 @@ function build(t, root, overrides = {}) {
       available: (r) => demoImage.isStudioImageAvailable(r, env),
       admit: (r, prompt) => demoImage.admitStudio(r, prompt, env),
       generate: ({ req: r, prompt }) => demoImage.generateDemoImage({
-        req: r, prompt, env, fetchImpl: imageFetch, reserve: async () => imageSlots-- > 0,
+        req: r, prompt, env, fetchImpl: imageFetch, reserve: async () => imageSlots-- > 0, chargeOp: async () => ({ allowed: true, charged: 1 }),
       }),
     },
     video: {
       available: (r) => demoVideo.isStudioVideoAvailable(r, env),
       admit: (r, prompt) => demoVideo.admitStudio(r, prompt, env),
-      submit: ({ req: r, prompt }) => demoVideo.submitDemoVideo({ req: r, prompt, env, dir: videoDir, fetchImpl: videoFetch }),
+      submit: ({ req: r, prompt }) => demoVideo.submitDemoVideo({ req: r, prompt, env, dir: videoDir, fetchImpl: videoFetch, chargeOp: async () => ({ allowed: true, charged: 1 }) }),
       get: ({ req: r, id: job }) => demoVideo.getDemoVideo({ req: r, id: job, env, dir: videoDir, fetchImpl: videoFetch }),
     },
     ...overrides.service,

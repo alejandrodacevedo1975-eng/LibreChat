@@ -46,13 +46,13 @@ async function jsonRequest(url,opts,fetchImpl){
  if(!res.ok){await res.body?.cancel().catch(()=>{});throw Error('demo_provider_'+res.status);}
  return JSON.parse((await bounded(res,65536)).toString('utf8'));
 }
-async function submitDemoVideo({req,prompt,env=process.env,signal,fetchImpl=fetch,dir=DIR,reserve=()=>claimSlot(dir,LIMIT)}){
+async function submitDemoVideo({req,prompt,env=process.env,signal,fetchImpl=fetch,dir=DIR,reserve=()=>claimSlot(dir,LIMIT),chargeOp=(u,k,e)=>require('./unifiedCharge').chargeUnified(u,k,e)}){
  const state=admitted.get(req),who=identity(req);
  if(!state||state.used||!authorized(req,env)||state.user!==who.user||state.tenant!==who.tenant)throw Error('demo_not_authorized');
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>2000||signal?.aborted)throw Error('demo_invalid_prompt');
  state.used=true;
  if(!await reserve())throw Error('demo_limit');
- const charge=await require('./unifiedCharge').chargeUnified(String(req.user.id),'demo_video',env);
+ const charge=await chargeOp(String(req.user.id),'demo_video',env);
  if(!charge.allowed)throw Error('demo_credits');
  await fs.mkdir(dir,{recursive:true,mode:0o700});
  const id=randomUUID();

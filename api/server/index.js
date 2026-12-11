@@ -71,6 +71,8 @@ const startServer = async () => {
     axios.defaults.headers.common['Accept-Encoding'] = 'gzip';
   }
   await connectDb();
+  // HIGHLANDER: reserva atómica de presupuesto antes de cada llamada a un proveedor de IA.
+  require('~/server/services/Highlander/providerBudget').installProviderBudget();
 
   logger.info('Connected to MongoDB');
   indexSync().catch((err) => {

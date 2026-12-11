@@ -26,6 +26,14 @@ function dayKey(nowMs, env = process.env) {
   return new Date(nowMs + tzOffsetMs(env)).toISOString().slice(0, 10);
 }
 
+function monthStart(nowMs, env = process.env) {
+  const off = tzOffsetMs(env);
+  const local = new Date(nowMs + off);
+  local.setUTCDate(1);
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() - off);
+}
+
 function dayStart(nowMs, env = process.env) {
   const off = tzOffsetMs(env);
   const local = new Date(nowMs + off);
@@ -162,8 +170,9 @@ function createCommercialLimits({ store, env = process.env, now = Date.now } = {
     const limits = planLimits(plan, env);
     const t = now();
     const since = dayStart(t, env);
-    const [spent, edits, messages, storage] = await Promise.all([
+    const [spent, monthSpent, edits, messages, storage] = await Promise.all([
       store.creditsSpentSince(id, since),
+      store.creditsSpentSince(id, monthStart(t, env)),
       store.photoEditsSince(id, since),
       store.getDailyCounter(JSON.stringify(['messages', id, dayKey(t, env)])),
       store.storageBytes(id),
@@ -172,19 +181,22 @@ function createCommercialLimits({ store, env = process.env, now = Date.now } = {
     return {
       enforced: limitsEnabled(env), plan, planName: PLAN_NAMES[plan], day: dayKey(t, env), limits,
       photoEditsCapToday: Math.min(limits.photoEditsDay, globalEditCap(env)),
-      usage: { messages, creditsSpent: Math.ceil(spent / unit), photoEdits: edits, storageBytes: storage },
+      usage: { messages, creditsSpent: Math.ceil(spent / unit), creditsSpentMonth: Math.ceil(monthSpent / unit),
+        photoEdits: edits, storageBytes: storage },
     };
   }
 
   /**
    * Saldo único: edición de fotos, imagen y video descuentan del mismo saldo de créditos que el chat
    * (1 crédito = creditUnit tokenCredits) y cuentan contra creditsDay del plan. Costo fijo por
-   * operación en HIGHLANDER_CREDITS_<OPERACION>; 0 o ausente = sin cobro (por defecto, hasta aprobación).
+   * operación desde el panel admin (valor inicial HIGHLANDER_CREDITS_<OPERACION>); 0 = BLOQUEADO.
    */
-  async function chargeOperation({ userId, kind }) {
-    const credits = operationCredits(kind, env);
-    if (credits === null) return { allowed: false, reason: 'unavailable', charged: 0 };
-    if (credits === 0) return { allowed: true, charged: 0 };
+  async function chargeOperation({ userId, kind, credits: fixed }) {
+    const credits = fixed ?? operationCredits(kind, env);
+    if (credits === null || !Number.isSafeInteger(credits) || credits < 0) {
+      return { allowed: false, reason: 'unavailable', charged: 0 };
+    }
+    if (credits === 0) return { allowed: false, reason: 'not_priced', charged: 0 };
     const id = String(userId ?? '');
     let plan = 'free';
     let limits = planLimits(plan, env);
@@ -208,6 +220,6 @@ function createCommercialLimits({ store, env = process.env, now = Date.now } = {
 }
 
 module.exports = {
-  createCommercialLimits, limitsEnabled, dayKey, dayStart, hasEditIntent, hasImageFiles,
+  createCommercialLimits, limitsEnabled, dayKey, dayStart, monthStart, hasEditIntent, hasImageFiles,
   globalEditCap, MESSAGES, intFromEnv, operationCredits, OPERATION_ENV,
 };

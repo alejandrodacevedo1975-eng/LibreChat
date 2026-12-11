@@ -34,6 +34,36 @@ function modeOf(model) {
   return typeof model === 'string' && Object.hasOwn(MODEL_TO_MODE, model) ? MODEL_TO_MODE[model] : 'otro';
 }
 
+const OPERATIONS = Object.freeze(['photo_edit', 'demo_image', 'demo_video']);
+const MAX_OPERATION_CREDITS = 100000;
+const envMicro = (env, name) => {
+  const n = Number(env?.[name]);
+  return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 1e6) : 0;
+};
+const envCredits = (env, name) => {
+  const n = Number(env?.[name]);
+  return Number.isSafeInteger(n) && n >= 0 && n <= MAX_OPERATION_CREDITS ? n : 0;
+};
+
+/**
+ * Presupuesto global de TODOS los usuarios gratuitos juntos y créditos por operación de pago.
+ * Las variables de entorno solo dan el valor inicial; el panel los edita (Mongo + auditoría).
+ * 0 = sin presupuesto / costo sin definir = BLOQUEADO.
+ */
+function commercialDefaults(env = process.env) {
+  return {
+    freeBudget: {
+      dayMicroUsd: envMicro(env, 'HIGHLANDER_FREE_BUDGET_DAY_USD'),
+      monthMicroUsd: envMicro(env, 'HIGHLANDER_FREE_BUDGET_MONTH_USD'),
+    },
+    operationCredits: {
+      photo_edit: envCredits(env, 'HIGHLANDER_CREDITS_PHOTO_EDIT'),
+      demo_image: envCredits(env, 'HIGHLANDER_CREDITS_DEMO_IMAGE'),
+      demo_video: envCredits(env, 'HIGHLANDER_CREDITS_DEMO_VIDEO'),
+    },
+  };
+}
+
 function defaultSettings() {
   const plans = {};
   for (const plan of PLANS) plans[plan] = { userDayMicroUsd: 0, userMonthMicroUsd: 0, dailyRequests: 0 };
@@ -44,6 +74,7 @@ function defaultSettings() {
     killSwitch: { active: true, reason: 'Gasto 0 por defecto (sin ajustes guardados)', changedAt: null, changedBy: null },
     global: { platformDayMicroUsd: 0, platformMonthMicroUsd: 0 },
     plans, tariffs, copPerUsd: null, updatedAt: null, updatedBy: null,
+    ...commercialDefaults(),
   };
 }
 
@@ -79,6 +110,12 @@ function normalizeSettings(raw) {
     }
   }
   if (Number.isSafeInteger(raw.copPerUsd) && raw.copPerUsd >= 1 && raw.copPerUsd <= 100000) out.copPerUsd = raw.copPerUsd;
+  for (const k of Object.keys(base.freeBudget)) {
+    if (isInt(raw.freeBudget?.[k], MAX_MICRO_USD)) out.freeBudget[k] = raw.freeBudget[k];
+  }
+  for (const k of OPERATIONS) {
+    if (isInt(raw.operationCredits?.[k], MAX_OPERATION_CREDITS)) out.operationCredits[k] = raw.operationCredits[k];
+  }
   out.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : null;
   out.updatedBy = isId(raw.updatedBy) ? raw.updatedBy : null;
   return out;
@@ -96,7 +133,7 @@ function invalid(code) {
  */
 function applyLimitsPatch(current, patch, { actor, now = new Date() } = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid('admin_invalid_patch');
-  const allowedTop = new Set(['global', 'plans', 'tariffs', 'copPerUsd']);
+  const allowedTop = new Set(['global', 'plans', 'tariffs', 'copPerUsd', 'freeBudget', 'operationCredits']);
   for (const key of Object.keys(patch)) if (!allowedTop.has(key)) throw invalid('admin_invalid_patch');
   const next = clone(normalizeSettings(current));
   const changes = [];
@@ -140,6 +177,25 @@ function applyLimitsPatch(current, patch, { actor, now = new Date() } = {}) {
       const clean = value && { inputPerMTokMicroUsd: value.inputPerMTokMicroUsd, outputPerMTokMicroUsd: value.outputPerMTokMicroUsd };
       set('tariffs.' + mode, next.tariffs[mode], clean);
       next.tariffs[mode] = clean;
+    }
+  }
+  if (patch.freeBudget !== undefined) {
+    if (!patch.freeBudget || typeof patch.freeBudget !== 'object') throw invalid('admin_invalid_patch');
+    for (const [k, v] of Object.entries(patch.freeBudget)) {
+      if (!Object.hasOwn(next.freeBudget, k) || !isInt(v, MAX_MICRO_USD)) throw invalid('admin_invalid_limit');
+      if (v > next.freeBudget[k]) raises = true;
+      set('freeBudget.' + k, next.freeBudget[k], v);
+      next.freeBudget[k] = v;
+    }
+  }
+  if (patch.operationCredits !== undefined) {
+    if (!patch.operationCredits || typeof patch.operationCredits !== 'object') throw invalid('admin_invalid_patch');
+    for (const [k, v] of Object.entries(patch.operationCredits)) {
+      if (!OPERATIONS.includes(k) || !isInt(v, MAX_OPERATION_CREDITS)) throw invalid('admin_invalid_limit');
+      // Cambiar un costo cambia lo que paga el cliente: siempre requiere operador.
+      if (v !== next.operationCredits[k]) raises = true;
+      set('operationCredits.' + k, next.operationCredits[k], v);
+      next.operationCredits[k] = v;
     }
   }
   if (patch.copPerUsd !== undefined) {
@@ -477,7 +533,7 @@ function activityCsv(events) {
 
 module.exports = {
   PLANS, PLAN_LABELS, MODES, ADMIN_EVENT_TYPES, EVENT_LABELS, RESUME_CONFIRMATION,
-  modeOf, defaultSettings, normalizeSettings, applyLimitsPatch, applyKillSwitch, capsFor, spendDecision,
+  modeOf, defaultSettings, commercialDefaults, OPERATIONS, normalizeSettings, applyLimitsPatch, applyKillSwitch, capsFor, spendDecision,
   buildAdminEvent, createRing, createAccessThrottle, parseQuery, filterEvents,
   aggregateUsage, toCop, toCsv, csvCell, usageCsv, activityCsv, isId,
 };

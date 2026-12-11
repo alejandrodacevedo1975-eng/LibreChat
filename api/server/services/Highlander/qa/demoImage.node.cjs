@@ -23,11 +23,11 @@ test('atomic lifetime cap with concurrent attempts',async()=>{
 test('one fixed-model call, private key, no automatic retries',async()=>{
  const req=request();assert.equal(admit(req,env),true);
  let calls=0;
- const result=await generateDemoImage({req,prompt:'joyería',env,reserve:async()=>true,fetchImpl:async(url,opts)=>{
+ const result=await generateDemoImage({chargeOp:async()=>({allowed:true,charged:1}),req,prompt:'joyería',env,reserve:async()=>true,fetchImpl:async(url,opts)=>{
  calls++;assert.equal(url,'https://openrouter.ai/api/v1/images');assert.equal(opts.headers.Authorization,'Bearer test-only');assert.deepEqual(JSON.parse(opts.body),{model:MODEL,prompt:'joyería',n:1});return new Response(JSON.stringify({data:[{b64_json:'dGVzdA=='}]}));
  }});
  assert.equal(result.data,'dGVzdA==');assert.equal(calls,1);
- await assert.rejects(generateDemoImage({req,prompt:'test',env,reserve:async()=>true,fetchImpl:async()=>{throw Error('must not call')}}),/demo_not_authorized/);
+ await assert.rejects(generateDemoImage({chargeOp:async()=>({allowed:true,charged:1}),req,prompt:'test',env,reserve:async()=>true,fetchImpl:async()=>{throw Error('must not call')}}),/demo_not_authorized/);
  const other=request();admit(other,env);
- await assert.rejects(generateDemoImage({req:other,prompt:'test',env,reserve:async()=>false,fetchImpl:async()=>{throw Error('must not call')}}),/demo_limit/);
+ await assert.rejects(generateDemoImage({chargeOp:async()=>({allowed:true,charged:1}),req:other,prompt:'test',env,reserve:async()=>false,fetchImpl:async()=>{throw Error('must not call')}}),/demo_limit/);
 });

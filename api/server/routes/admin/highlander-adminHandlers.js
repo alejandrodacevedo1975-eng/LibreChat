@@ -103,7 +103,8 @@ function createHandlers({ control, monitors = {}, resolvePlan, commercialLimits,
       return { status: 200, body: { settings, operator: auth.operator,
         forcedByEnv: env.HIGHLANDER_SPEND_KILL_SWITCH === 'true', resumeConfirmation: RESUME_CONFIRMATION,
         enforced: env.HIGHLANDER_SPEND_GATE_ENABLED === 'true' || env.HIGHLANDER_SPEND_KILL_SWITCH === 'true',
-        commercialLimits: (() => { try { return typeof commercialLimits === 'function' ? commercialLimits() : null; } catch { return null; } })() } };
+        commercialLimits: (() => { try { return typeof commercialLimits === 'function' ? commercialLimits() : null; } catch { return null; } })(),
+        budgets: typeof control.budgetStatus === 'function' ? await control.budgetStatus() : null } };
     },
     async updateLimits({ auth, body }) {
       try {

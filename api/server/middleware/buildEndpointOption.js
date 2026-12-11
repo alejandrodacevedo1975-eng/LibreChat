@@ -24,6 +24,7 @@ const {
   chooseVisionFallback,
   needsVisionHistory,
 } = require('~/server/services/Highlander/coreRouter');
+const { routeForPlan } = require('~/server/services/Highlander/planModels');
 
 const {isDemoImageRequest}=require('~/server/services/Highlander/demoImage');
 const {isDemoVideoRequest}=require('~/server/services/Highlander/demoVideo');
@@ -59,7 +60,8 @@ async function buildEndpointOption(req, res, next) {
     const demo = (isDemoImageRequest(req) || isDemoVideoRequest(req)) && req.body.spec === 'highlander-fast' && req.body.endpoint === 'groq' && visual?.endpoint === 'HIGHLANDER' && visual?.model === 'openrouter/free';
     const route = demo
       ? { spec: 'highlander-general', endpoint: 'HIGHLANDER', model: 'openrouter/free' }
-      : chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory) ??
+      : routeForPlan(chooseHighlanderRoute(req.body, req.config, process.env, ownedHistory),
+        req.highlanderCommercial?.plan) ??
         // Always-on: photos never go to the text-only engine, even with CORE off.
         chooseVisionFallback(req.body, req.config, process.env, ownedHistory);
     if (route) {

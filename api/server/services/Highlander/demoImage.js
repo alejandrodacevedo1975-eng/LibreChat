@@ -57,14 +57,14 @@ async function claimSlot(dir = DIR, limit = LIMIT) {
   }
   return false;
 }
-async function generateDemoImage({req,prompt,env=process.env,signal,fetchImpl=fetch,reserve=claimSlot}){
+async function generateDemoImage({req,prompt,env=process.env,signal,fetchImpl=fetch,reserve=claimSlot,chargeOp=(u,k,e)=>require('./unifiedCharge').chargeUnified(u,k,e)}){
   const state=admitted.get(req);
   if(!state||state.used||!authorized(req,env)||state.user!==String(req.user.id))throw Error('demo_not_authorized');
   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>2000)throw Error('invalid_prompt');
   if(signal?.aborted)throw Error('demo_aborted');
   state.used=true;
   if(!await reserve())throw Error('demo_limit');
-  const charge=await require('./unifiedCharge').chargeUnified(String(req.user.id),'demo_image',env);
+  const charge=await chargeOp(String(req.user.id),'demo_image',env);
   if(!charge.allowed)throw Error('demo_credits');
   const timeout=AbortSignal.timeout(100000);
   const res=await fetchImpl('https://openrouter.ai/api/v1/images',{

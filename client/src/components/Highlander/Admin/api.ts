@@ -19,6 +19,8 @@ export type Settings = {
   plans: Record<string, PlanLimits>;
   tariffs: Record<string, Tariff>;
   copPerUsd: number | null;
+  freeBudget?: { dayMicroUsd: number; monthMicroUsd: number };
+  operationCredits?: Record<string, number>;
   updatedAt: string | null;
   updatedBy: string | null;
 };
@@ -92,6 +94,12 @@ export type LimitsResponse = {
   enforced: boolean;
   resumeConfirmation: string;
   commercialLimits: CommercialPlanLimits[] | null;
+  budgets?: BudgetStatus | null;
+};
+export type BudgetStatus = {
+  budgets: { id: string; capMicroUsd: number | null; spentMicroUsd: number; reservedMicroUsd: number }[];
+  pendingCount: number;
+  pending: { at: string; reason: string; path: string; plan: string | null; reservedMicroUsd: number; chargedMicroUsd: number }[];
 };
 export type ChangeDetail = { path: string; before: number | boolean | null; after: number | boolean | null };
 export type AdminEvent = {
@@ -129,6 +137,8 @@ export type LimitsPatch = {
   plans?: Record<string, Partial<PlanLimits>>;
   tariffs?: Record<string, Tariff>;
   copPerUsd?: number | null;
+  freeBudget?: Partial<{ dayMicroUsd: number; monthMicroUsd: number }>;
+  operationCredits?: Record<string, number>;
 };
 export type KillSwitchBody = { active: boolean; reason?: string; confirm?: string };
 

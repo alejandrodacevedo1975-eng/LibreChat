@@ -37,6 +37,7 @@ function createMemoryStore() {
     async listEvents(query) { return filterEvents(ring.list(), query); },
     async listLedgerOps() { return null; },
     async listTransactions() { return null; },
+    async budgetStatus() { return null; },
   };
 }
 
@@ -110,6 +111,24 @@ function createMongoStore(getDb) {
       ], { maxTimeMS: 10000 }).toArray();
       return rows.map((r) => ({ day: r._id.day, user: String(r._id.user), model: r._id.model ?? null,
         spentCredits: r.spent, promptTokens: r.prompt, completionTokens: r.completion, count: r.count }));
+    },
+    /** Presupuestos atómicos del día/mes (Colombia) y llamadas pendientes de conciliación. */
+    async budgetStatus({ day }) {
+      const ids = ['platform-day:' + day, 'platform-month:' + day.slice(0, 7), 'free-day:' + day, 'free-month:' + day.slice(0, 7)];
+      const budgets = await db().collection('highlander_spend_budgets_v1')
+        .find({ $or: [{ _id: { $in: ids } }, { _id: /^staging-ai:/ }] }).limit(20).toArray();
+      const filter = { status: 'pendiente_conciliacion' };
+      const pendingCol = db().collection('highlander_spend_reconciliation_v1');
+      const [pendingCount, pending] = await Promise.all([
+        pendingCol.countDocuments(filter),
+        pendingCol.find(filter).sort({ at: -1 }).limit(50).toArray(),
+      ]);
+      return {
+        budgets: budgets.map((b) => ({ id: b._id, capMicroUsd: b.cap ?? null, spentMicroUsd: b.spent ?? 0, reservedMicroUsd: b.reserved ?? 0 })),
+        pendingCount,
+        pending: pending.map((p) => ({ at: p.at, reason: p.reason, path: p.path, plan: p.plan ?? null,
+          reservedMicroUsd: p.reservedMicroUsd, chargedMicroUsd: p.chargedMicroUsd })),
+      };
     },
   };
 }
@@ -222,7 +241,15 @@ function createSpendControl({ store, env = process.env, now = () => new Date(), 
   async function spendGate({ plan, quoteMicroUsd }) {
     return spendDecision(await getSettings(), env, { plan, quoteMicroUsd });
   }
-  async function caps(plan) { return capsFor(await getSettings(), plan); }
+  async function budgetStatus() {
+    try {
+      const day = new Date(now().getTime() - 5 * 3600000).toISOString().slice(0, 10);
+      return await active().budgetStatus({ day });
+    } catch {
+      return null;
+    }
+  }
+    async function caps(plan) { return capsFor(await getSettings(), plan); }
   /** Topes en micro-USD + solicitudes por día del plan (null si el plan no existe). */
   async function planLimits(plan) {
     const settings = await getSettings();
@@ -231,7 +258,7 @@ function createSpendControl({ store, env = process.env, now = () => new Date(), 
       killSwitch: settings.killSwitch.active || env.HIGHLANDER_SPEND_KILL_SWITCH === 'true' };
   }
   return { getSettings, record, updateLimits, setKillSwitch, listEvents, listLedgerOps, listTransactions, spendBlocked, spendGate, caps, planLimits,
-    storeKind: () => active().kind };
+    budgetStatus, storeKind: () => active().kind };
 }
 
 const spendControl = createSpendControl();

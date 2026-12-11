@@ -20,6 +20,9 @@ const chatLimits = express.Router();
 const SPEND_PAUSED = 'HIGHLANDER está en pausa de gasto por mantenimiento. Intenta de nuevo más tarde.';
 /** Corte de gasto del panel admin y tope de la prueba IA de STAGING. Falla cerrado. */
 const { spendPaused } = require('~/server/services/Highlander/spendPause');
+const { runWithContext } = require('~/server/services/Highlander/providerBudget');
+const { freeModelAllowed } = require('~/server/services/Highlander/planModels');
+const FREE_MODEL_DENIED = 'Ese modo está disponible en los planes pagos. En el plan Gratis usa HIGHLANDER Rápido o Visual.';
 async function enforceChatLimits(req, res, next) {
   try {
     if (await spendPaused()) return await denyRequest(req, res, SPEND_PAUSED);
@@ -27,8 +30,11 @@ async function enforceChatLimits(req, res, next) {
       userId: req.user?.id, text: req.body?.text, body: req.body,
     });
     if (!decision.allowed) return await denyRequest(req, res, decision.message);
-    req.highlanderCommercial = { plan: decision.plan, photoEditsRemaining: decision.photoEditsRemaining };
-    return next();
+    const plan = decision.plan ?? 'free';
+    if (plan === 'free' && !freeModelAllowed(req.body)) return await denyRequest(req, res, FREE_MODEL_DENIED);
+    req.highlanderCommercial = { plan, photoEditsRemaining: decision.photoEditsRemaining };
+    // Contexto para la reserva atómica de presupuesto en cada llamada al proveedor.
+    return runWithContext({ plan, userId: String(req.user?.id ?? '') }, () => next());
   } catch (error) {
     return next(error);
   }

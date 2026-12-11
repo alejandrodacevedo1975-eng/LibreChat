@@ -54,3 +54,12 @@ Sin valores secretos. Configurar en Railway STAGING (`e0ad3407-71fc-4911-b910-10
 - `balance.autoRefillEnabled: false`: sin recargas automáticas hasta que Alejandro apruebe cantidades.
 - Edición de fotos, imagen demo y video demo descuentan del mismo saldo (1 crédito = 1.000 tokenCredits = USD 0,001) con costo fijo por operación: `HIGHLANDER_CREDITS_PHOTO_EDIT`, `HIGHLANDER_CREDITS_DEMO_IMAGE`, `HIGHLANDER_CREDITS_DEMO_VIDEO`. Por defecto 0 = sin cobro. Cuentan contra creditsDay del plan.
 - `tokenConfig` por endpoint custom en librechat.yaml: tarifas reales por modelo (USD por millón). LibreChat por defecto cobraba gpt-oss-20b a 0,05/0,20, por debajo de la tarifa Groq vigente.
+
+## Reserva atómica de presupuesto (antes de cada llamada al proveedor)
+- `api/server/services/Highlander/providerBudget.js` envuelve `globalThis.fetch` al arrancar (después de conectar Mongo). Toda llamada POST a groq, OpenRouter (chat, imágenes, videos) u otros proveedores conocidos reserva primero el costo MÁXIMO con `$inc` condicional en `highlander_spend_budgets_v1` (gastado + reservado + monto ≤ tope). Cada reintento del SDK es una llamada nueva y reserva de nuevo.
+- Si no cabe, la base falla o faltan ajustes → respuesta 402 `x-should-retry: false` sin llamar al proveedor (falla cerrado).
+- Liquidación: con `usage` de la respuesta (cost USD o tokens × tarifa) se cobra el real. Error, cancelación, corte o sin `usage` → queda cobrado el máximo y se registra «pendiente_conciliacion» en `highlander_spend_reconciliation_v1` (visible en Panel → Límites). Nunca se devuelve automáticamente.
+- Presupuestos: plataforma diario/mensual (todo: chat, imágenes, videos, COMMAND/CITY/CODE, reintentos), usuarios gratuitos juntos diario/mensual y, si `HIGHLANDER_STAGING_AI_TEST=true`, el total de la prueba (`HIGHLANDER_STAGING_AI_BUDGET_USD`, máx. 0,20). Tope 0 = bloqueado.
+- Plan Gratis: solo `HIGHLANDER_FREE_MODELS` (por defecto gpt-oss-20b y openrouter/free); CORE no sube a un gratuito al modo Pro.
+- Panel → Límites: presupuesto de gratuitos y costo por operación (créditos) editables, con auditoría; las variables `HIGHLANDER_FREE_BUDGET_DAY_USD`, `HIGHLANDER_FREE_BUDGET_MONTH_USD`, `HIGHLANDER_CREDITS_*` son solo el valor inicial. Costo 0 = operación bloqueada.
+- El usuario ve en su menú de cuenta: créditos disponibles, consumidos hoy y este mes.

@@ -31,9 +31,9 @@ test('fixed budget, owner scoped persistent job, no second creation and safe con
  assert.equal(url,'https://openrouter.ai/api/v1/videos/job-123');
  return new Response(JSON.stringify({id:'job-123',status:complete?'completed':'pending',unsigned_urls:['https://invalid.example/']}));
  };
- const job=await submitDemoVideo({req:r,prompt:'joya',env,dir,fetchImpl:mock});
+ const job=await submitDemoVideo({chargeOp:async()=>({allowed:true,charged:1}),req:r,prompt:'joya',env,dir,fetchImpl:mock});
  assert.equal(posts,1);
- await assert.rejects(submitDemoVideo({req:r,prompt:'joya',env,dir,fetchImpl:mock}),/demo_not_authorized/);
+ await assert.rejects(submitDemoVideo({chargeOp:async()=>({allowed:true,charged:1}),req:r,prompt:'joya',env,dir,fetchImpl:mock}),/demo_not_authorized/);
  assert.equal((await getDemoVideo({req:req(other),id:job.id,env,dir,fetchImpl:mock})).status,'not_found');
  assert.equal((await getDemoVideo({req:req(id,'other'),id:job.id,env,dir,fetchImpl:mock})).status,'not_found');
  assert.equal(reads,0);
@@ -41,7 +41,7 @@ test('fixed budget, owner scoped persistent job, no second creation and safe con
  complete=true;assert.deepEqual((await getDemoVideo({req:req(),id:job.id,env,dir,fetchImpl:mock})).data,mp4);
  assert.equal(reads,3);assert.deepEqual((await getDemoVideo({req:req(),id:job.id,env,dir,fetchImpl:mock})).data,mp4);
  assert.equal(reads,3);
- for(let i=0;i<2;i++){const x=req();admit(x,env);await submitDemoVideo({req:x,prompt:'joya',env,dir,fetchImpl:mock});}
- const x=req();admit(x,env);await assert.rejects(submitDemoVideo({req:x,prompt:'joya',env,dir,fetchImpl:mock}),/demo_limit/);assert.equal(posts,3);
+ for(let i=0;i<2;i++){const x=req();admit(x,env);await submitDemoVideo({chargeOp:async()=>({allowed:true,charged:1}),req:x,prompt:'joya',env,dir,fetchImpl:mock});}
+ const x=req();admit(x,env);await assert.rejects(submitDemoVideo({chargeOp:async()=>({allowed:true,charged:1}),req:x,prompt:'joya',env,dir,fetchImpl:mock}),/demo_limit/);assert.equal(posts,3);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });

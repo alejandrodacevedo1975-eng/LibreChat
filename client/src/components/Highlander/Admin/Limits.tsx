@@ -8,6 +8,11 @@ type Form = {
   plans: Record<string, Record<string, string>>;
   tariffs: Record<string, { input: string; output: string }>;
   copPerUsd: string;
+  freeBudget: Record<string, string>;
+  operationCredits: Record<string, string>;
+};
+const OPERATION_LABELS: Record<string, string> = {
+  photo_edit: 'Edición de foto', demo_image: 'Imagen', demo_video: 'Video',
 };
 type SaveMutation = UseMutationResult<{ settings: Settings }, unknown, LimitsPatch>;
 type KillMutation = UseMutationResult<{ settings: Settings }, unknown, KillSwitchBody>;
@@ -33,6 +38,12 @@ function toForm(settings: Settings): Form {
       platformMonthMicroUsd: microToUsdText(settings.global.platformMonthMicroUsd),
     },
     plans, tariffs, copPerUsd: settings.copPerUsd == null ? '' : String(settings.copPerUsd),
+    freeBudget: {
+      dayMicroUsd: microToUsdText(settings.freeBudget?.dayMicroUsd ?? 0),
+      monthMicroUsd: microToUsdText(settings.freeBudget?.monthMicroUsd ?? 0),
+    },
+    operationCredits: Object.fromEntries(Object.keys(OPERATION_LABELS).map((k) =>
+      [k, String(settings.operationCredits?.[k] ?? 0)])),
   };
 }
 
@@ -66,6 +77,17 @@ function buildPatch(form: Form, settings: Settings): LimitsPatch | string {
   const rate = fx ? (/^\d+$/.test(fx) ? Number(fx) : NaN) : null;
   if (Number.isNaN(rate)) return 'La tasa COP/USD debe ser un número entero.';
   if (rate !== settings.copPerUsd) patch.copPerUsd = rate;
+  for (const [key, text] of Object.entries(form.freeBudget)) {
+    const value = usdToMicro(text);
+    if (value == null) return 'Revisa el presupuesto de usuarios gratuitos (USD con hasta 6 decimales).';
+    const before = settings.freeBudget?.[key as 'dayMicroUsd' | 'monthMicroUsd'] ?? 0;
+    if (value !== before) patch.freeBudget = { ...patch.freeBudget, [key]: value };
+  }
+  for (const [key, text] of Object.entries(form.operationCredits)) {
+    if (!/^\d+$/.test(text.trim())) return 'El costo por operación debe ser un número entero de créditos.';
+    const value = Number(text.trim());
+    if (value !== (settings.operationCredits?.[key] ?? 0)) patch.operationCredits = { ...patch.operationCredits, [key]: value };
+  }
   return patch;
 }
 
@@ -154,6 +176,21 @@ export default function Limits({ query, overview, save, killSwitch }: {
         <label>Tasa de referencia COP por USD<input inputMode="numeric" value={form.copPerUsd} placeholder="Sin tasa" onChange={(e) => setForm({ ...form, copPerUsd: e.target.value })} /></label>
       </div>
 
+      <h2>Presupuesto global de usuarios gratuitos (USD, todos juntos)</h2>
+      <div className="hla-grid">
+        <label>Diario<input inputMode="decimal" value={form.freeBudget.dayMicroUsd} onChange={(e) => setForm({ ...form, freeBudget: { ...form.freeBudget, dayMicroUsd: e.target.value } })} /></label>
+        <label>Mensual<input inputMode="decimal" value={form.freeBudget.monthMicroUsd} onChange={(e) => setForm({ ...form, freeBudget: { ...form.freeBudget, monthMicroUsd: e.target.value } })} /></label>
+      </div>
+      <small>En 0 no hay presupuesto: la IA queda bloqueada para el plan Gratis. Al agotarse se bloquea sola hasta el día o mes siguiente.</small>
+
+      <h2>Costo por operación (créditos del saldo único)</h2>
+      <div className="hla-grid">
+        {Object.keys(OPERATION_LABELS).map((k) => (
+          <label key={k}>{OPERATION_LABELS[k]}<input inputMode="numeric" value={form.operationCredits[k]} onChange={(e) => setForm({ ...form, operationCredits: { ...form.operationCredits, [k]: e.target.value } })} /></label>
+        ))}
+      </div>
+      <small>1 crédito = USD 0,001 de costo. En 0 la operación queda bloqueada (nunca gratis). Cambiar un costo requiere operador.</small>
+
       <h2>Topes por plan (por usuario)</h2>
       <div className="hla-table"><table>
         <thead><tr><th>Plan</th><th>Diario (USD)</th><th>Mensual (USD)</th><th>Solicitudes con gasto por día (reservado)</th></tr></thead>
@@ -165,6 +202,29 @@ export default function Limits({ query, overview, save, killSwitch }: {
           </tr>
         ))}</tbody>
       </table></div>
+
+      {query.data?.budgets && (
+        <>
+          <h2>Presupuestos en curso (reserva atómica)</h2>
+          <div className="hla-table"><table>
+            <thead><tr><th>Presupuesto</th><th>Tope (USD)</th><th>Cobrado (USD)</th><th>Reservado ahora (USD)</th></tr></thead>
+            <tbody>{query.data.budgets.budgets.map((b) => (
+              <tr key={b.id}><td>{b.id}</td><td>{b.capMicroUsd == null ? '—' : microToUsdText(b.capMicroUsd)}</td>
+                <td>{microToUsdText(b.spentMicroUsd)}</td><td>{microToUsdText(b.reservedMicroUsd)}</td></tr>
+            ))}</tbody>
+          </table></div>
+          <h2>Pendientes de conciliación: {query.data.budgets.pendingCount}</h2>
+          <small>Llamadas con error, cancelación o sin consumo informado: quedan cobradas al máximo reservado hasta verificar el consumo real con el proveedor.</small>
+          {query.data.budgets.pending.length > 0 && (
+            <div className="hla-table"><table>
+              <thead><tr><th>Fecha</th><th>Motivo</th><th>Ruta</th><th>Plan</th><th>Cobrado (USD)</th></tr></thead>
+              <tbody>{query.data.budgets.pending.map((p, i) => (
+                <tr key={p.at + i}><td>{formatDate(p.at)}</td><td>{p.reason}</td><td>{p.path}</td><td>{p.plan ?? '—'}</td><td>{microToUsdText(p.chargedMicroUsd)}</td></tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </>
+      )}
 
       {query.data?.commercialLimits && (
         <>
